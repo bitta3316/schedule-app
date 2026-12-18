@@ -65,12 +65,19 @@
   <section data-tab="plan">
     <h2><span>この日のメモ</span><span id="noteState"></span></h2>
     <textarea id="note" placeholder="持ち物、気づいたことなど"></textarea>
+    <div class="sub" style="margin:10px 0 6px">この日の満足度（1日の終わりに）</div>
+    <div class="mood" id="mood"></div>
   </section>
   <section data-tab="grow">
     <h2><span>この1週間</span><span id="weekSum"></span></h2>
     <ul class="week" id="week"></ul>
     <h2 style="margin-top:14px"><span>時間を使った予定 TOP5（1週間）</span></h2>
     <ul class="week" id="top"></ul>
+  </section>
+  <section data-tab="grow">
+    <h2><span>カテゴリ別（今週の完了した時間）</span><span class="sub" id="weekRange"></span></h2>
+    <ul class="cats" id="catStats"></ul>
+    <div class="sub" style="margin-top:6px">カテゴリ名と週の目標は ☰ メニューで変えられます。目標を達成すると +100 XP。</div>
   </section>
   <section data-tab="grow">
     <h2><span>達成カレンダー</span><span class="sub" id="calSpan"></span></h2>
@@ -108,6 +115,7 @@
     <input type="text" id="itemNote" placeholder="メモ（任意）例：教科書 p.30〜" autocomplete="off">
     <div class="chips" id="lens"></div>
     <div class="colors" id="colors"></div>
+    <div class="sub" id="catName"></div>
     <div id="shiftBox"><div class="sub">この予定から後ろを全部ずらす（早く終わったら −、遅れたら ＋）</div><div class="chips" id="shifts"></div></div>
     <p id="msg"></p>
     <div class="acts">
@@ -137,6 +145,9 @@
     <ul id="tplList" class="tpl"></ul>
     <div class="sub">見本から追加（追加したあと、自由に直せます）</div>
     <div class="chips" id="presets"></div>
+    <h3>カテゴリと週の目標</h3>
+    <div class="sub">予定の色がそのままカテゴリになります。目標は1週間（月〜日）に完了したい時間です。0 なら目標なし。</div>
+    <div id="catEdit" style="display:grid;gap:6px"></div>
     <h3>テーマ色</h3>
     <div class="sub">レベルが上がると、新しい色が使えるようになります。</div>
     <div class="themes" id="themes"></div>
@@ -161,6 +172,7 @@
     <div id="tmLeft">25:00</div>
     <div class="sub" id="tmInfo" style="text-align:center"></div>
     <div class="chips" id="tmPre"></div>
+    <div class="toggle"><span>ポモドーロ（集中と5分休憩をくり返す）</span><button type="button" id="tmPomo"></button></div>
     <div class="acts">
       <button type="button" id="tmReset">リセット</button>
       <button type="button" class="save" id="tmGo">スタート</button>

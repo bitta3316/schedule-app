@@ -48,7 +48,7 @@ pruneNotes();
 // ===== ゲームの状態 =====
 const GAME_KEY = "schedule-game";
 let game = Object.assign({ xp: 0, good: [], perfect: [], badges: {}, daily: {}, todoDone: 0, timers: 0, early: false,
-  stats: {}, mset: {}, missions: {}, mCount: 0 }, get(GAME_KEY, {}));
+  stats: {}, mset: {}, missions: {}, mCount: 0, goalDone: {}, goalCount: 0 }, get(GAME_KEY, {}));
 // stats：日ごとの回数 { "2026-12-18": { timers, todos } }
 // mset：日ごとのミッション { 日付: [id, id, id] }　missions：クリア済み { 日付: [id] }
 const HABIT_KEY = "schedule-habits";
@@ -64,7 +64,7 @@ function saveGame() {
   game.good = game.good.slice(-400);
   game.perfect = game.perfect.slice(-400);
   const limit = shift(today, -(KEEP_DAYS - 1));
-  for (const o of [game.daily, game.stats, game.mset, game.missions]) for (const k of Object.keys(o)) if (k < limit) delete o[k];
+  for (const o of [game.daily, game.stats, game.mset, game.missions, game.goalDone]) for (const k of Object.keys(o)) if (k < limit) delete o[k];
   put(GAME_KEY, game);
   archiveDay(today);
 }
@@ -89,6 +89,8 @@ const BADGES = [
   ["focus", "集中の人", "集中タイマーを最後までやり切る", g => g.timers > 0],
   ["todo10", "片付け名人", "やることを10件完了する", g => g.todoDone >= 10],
   ["habit7", "習慣の鬼", "同じ習慣を7日続ける", () => habits.some(h => hStreak(h) >= 7)],
+  ["goal1", "目標達成", "カテゴリの週の目標を達成する", g => g.goalCount > 0],
+  ["mood7", "ふりかえり上手", "満足度を7日記録する", () => Object.keys(moods).length >= 7],
   ["m10", "ミッション達成10回", "今日のミッションを合計10回クリアする", g => g.mCount >= 10],
 ];
 
@@ -152,7 +154,16 @@ function drawMissions() {
 // テーマ色：[名前, 解放されるレベル, 色]
 const THEMES = [["青", 1, "#2f6fec"], ["緑", 3, "#2b9a66"], ["オレンジ", 5, "#e8590c"], ["紫", 8, "#7048e8"], ["ピンク", 12, "#d6336c"], ["黒", 16, "#212529"]];
 const SET_KEY = "schedule-settings";
-let settings = Object.assign({ alerts: true, sound: true, theme: "#2f6fec" }, get(SET_KEY, {}));
+let settings = Object.assign({ alerts: true, sound: true, theme: "#2f6fec",
+  cats: ["勉強", "大事なこと", "食事", "運動", "趣味", "身の回り", "遊び", "その他"], // PALETTE と同じ順番
+  goals: [0, 0, 0, 0, 0, 0, 0, 0] // 週の目標（時間）
+}, get(SET_KEY, {}));
+const MOOD_KEY = "schedule-moods";
+let moods = get(MOOD_KEY, {}); // { "2026-12-18": 4 }
+// 予定の色 → カテゴリ番号（パレットにない色は「その他」）
+function catOf(it) { const i = PALETTE.indexOf(it.color); return i < 0 ? 7 : i; }
+// 今週の月曜日
+function weekStart() { return shift(today, -((dow(today) + 6) % 7)); }
 function applyTheme() {
   const t = THEMES.find(x => x[2] === settings.theme) || THEMES[0];
   document.documentElement.style.setProperty("--pri", t[2]);
@@ -204,7 +215,7 @@ function save() {
 // ===== 画面を描く =====
 function show(key) { cur = key; items = days[cur] || []; render(); }
 function render() { items.sort((a, b) => a.start - b.start); save(); refresh(); }
-function refresh() { checkMissions(); drawGame(); drawTree(); drawCal(); drawDot(); drawMissions(); drawHabits(); drawHead(); drawNow(); drawChart(); drawList(); drawWeek(); drawTodo(); drawNote(); }
+function refresh() { checkMissions(); checkGoals(); drawGame(); drawCats(); drawMood(); drawTree(); drawCal(); drawDot(); drawMissions(); drawHabits(); drawHead(); drawNow(); drawChart(); drawList(); drawWeek(); drawTodo(); drawNote(); }
 function dow(k) { const [y, m, d] = k.split("-").map(Number); return new Date(y, m - 1, d).getDay(); }
 
 function drawHead() {
@@ -348,6 +359,7 @@ let planTodo = null; // 「時間を決める」で開いたやることの id
 // ===== 入力シート =====
 function pickColor(c) {
   color = c;
+  $("catName").textContent = "カテゴリ：" + settings.cats[catOf({ color: c })];
   for (const b of $("colors").children) b.setAttribute("aria-pressed", b.dataset.c === c);
 }
 function openSheet(it, start) {
@@ -379,7 +391,10 @@ function openSheet(it, start) {
 }
 
 $("lens").innerHTML = LENGTHS.map(m => `<button type="button" data-len="${m}">${dur(m)}</button>`).join("");
-$("colors").innerHTML = PALETTE.map(c => `<button type="button" data-c="${c}" style="background:${c}" aria-label="色"></button>`).join("");
+function drawColors() {
+  $("colors").innerHTML = PALETTE.map((c, i) => `<button type="button" data-c="${c}" style="background:${c}" aria-label="${esc(settings.cats[i])}"></button>`).join("");
+}
+drawColors();
 
 $("lens").addEventListener("click", e => {
   const m = e.target.dataset.len;
@@ -542,7 +557,7 @@ function drawTpl() {
     <div class="wdays">${[...WEEK].map((w, i) => `<button type="button" data-wd="${i}" data-name="${esc(n)}" aria-pressed="${tplDays[i] === n}">${w}</button>`).join("")}</div></li>`).join("")
     : `<li class="sub" style="display:block;border:0">まだありません</li>`;
 }
-$("menuBtn").addEventListener("click", () => { drawTpl(); drawSettings(); menuMsg(""); $("menu").showModal(); });
+$("menuBtn").addEventListener("click", () => { drawTpl(); drawSettings(); drawCatEdit(); menuMsg(""); $("menu").showModal(); });
 $("menuClose").addEventListener("click", () => $("menu").close());
 $("menu").addEventListener("click", e => { if (e.target === $("menu")) $("menu").close(); });
 
@@ -579,7 +594,7 @@ function clean(a) {
 }
 $("bkCopy").addEventListener("click", () => {
   save();
-  const txt = JSON.stringify({ days, templates, notes, todos, tplDays, game, habits, archive });
+  const txt = JSON.stringify({ days, templates, notes, todos, tplDays, game, habits, archive, moods, settings });
   navigator.clipboard.writeText(txt)
     .then(() => menuMsg("コピーしました。メモなどに貼り付けて保存してください"))
     .catch(() => { $("bkText").value = txt; $("bkText").select(); menuMsg("自動でコピーできませんでした。下の欄の文字を全部選んでコピーしてください"); });
@@ -608,6 +623,12 @@ $("bkLoad").addEventListener("click", () => {
     if (/^\d{4}-\d{2}-\d{2}$/.test(k) && Array.isArray(r) && r.length === 3 && r.every(Number.isInteger) && !archive[k]) archive[k] = r;
   }
   put(ARC_KEY, archive);
+  for (const k of Object.keys(d.moods || {})) if (/^\d{4}-\d{2}-\d{2}$/.test(k) && [1, 2, 3, 4, 5].includes(d.moods[k])) moods[k] = d.moods[k];
+  put(MOOD_KEY, moods);
+  const ds = d.settings || {};
+  if (Array.isArray(ds.cats) && ds.cats.length === 8 && ds.cats.every(x => typeof x === "string")) settings.cats = ds.cats.map(x => x.slice(0, 10));
+  if (Array.isArray(ds.goals) && ds.goals.length === 8 && ds.goals.every(Number.isInteger)) settings.goals = ds.goals.map(x => Math.max(0, Math.min(100, x)));
+  put(SET_KEY, settings); drawColors();
   pruneNotes(); put(TODO_KEY, todos); put(TDAY_KEY, tplDays);
   try { localStorage.setItem(KEY, JSON.stringify(days)); } catch {}
   saveTpl();
@@ -831,6 +852,7 @@ $("note").addEventListener("input", () => {
 // 終わる時刻（ミリ秒）を覚えておき、表示は「終わる時刻 − 今」で毎回計算する
 // （画面を閉じていても時間がずれない）
 let tmLen = 25 * 60000, tmEnd = null, tmRest = null, tmLoop = null, ac = null;
+let pomo = false, tmBreak = false, pomoCount = 0; // ポモドーロ：休憩中か、集中を何回終えたか
 function fmt(ms) { const t = Math.ceil(ms / 1000); return Math.floor(t / 60) + ":" + pad(t % 60); }
 function tmPresets() {
   const n = nowMin(), c = cur === today && items.find(it => it.start <= n && n < it.end);
@@ -846,11 +868,23 @@ function tmTick() {
   $("tmInfo").textContent = tmEnd ? "集中しています…" : left <= 0 ? "時間です！" : "";
   const b = $("tmBadge");
   if (b) { b.hidden = !tmEnd; b.textContent = fmt(Math.max(left, 0)); }
+  $("tmPomo").textContent = pomo ? "オン" : "オフ";
+  $("tmPomo").setAttribute("aria-pressed", pomo);
+  if (pomo && (tmEnd || tmRest !== null || pomoCount)) $("tmInfo").textContent = (tmBreak ? "休憩中" : "集中しています") + `（集中 ${pomoCount} 回）`;
   if (tmEnd && left <= 0) {
-    tmEnd = null; tmRest = 0;
-    clearInterval(tmLoop);
+    // 先にタイマーの状態を更新する（refresh() の中からまた tmTick() が呼ばれるため、
+    // 後回しにすると「終わった」と何度も判定されて止まらなくなる）
+    const wasFocus = !tmBreak;
+    if (pomo) { // 集中 → 5分休憩 → 集中 … と自動でつなぐ
+      tmBreak = !tmBreak;
+      tmEnd = Date.now() + (tmBreak ? 5 * 60000 : tmLen);
+    } else {
+      tmEnd = null; tmRest = 0;
+      clearInterval(tmLoop);
+    }
     beep(); navigator.vibrate?.([300, 150, 300]);
-    game.timers++; stat().timers = (stat().timers || 0) + 1; gain(10); refresh();
+    if (wasFocus) { game.timers++; stat().timers = (stat().timers || 0) + 1; pomoCount++; gain(10); refresh(); }
+    if (pomo) toast(tmBreak ? "おつかれさま！5分休憩しましょう" : "休憩おわり。集中を始めましょう", false);
     tmTick();
   }
 }
@@ -878,7 +912,8 @@ $("tmGo").addEventListener("click", () => {
   else { tmEnd = Date.now() + (tmRest || tmLen); tmRest = null; clearInterval(tmLoop); tmLoop = setInterval(tmTick, 250); }
   tmTick();
 });
-$("tmReset").addEventListener("click", () => { tmEnd = null; tmRest = null; clearInterval(tmLoop); tmTick(); });
+$("tmReset").addEventListener("click", () => { tmEnd = null; tmRest = null; tmBreak = false; pomoCount = 0; clearInterval(tmLoop); tmTick(); });
+$("tmPomo").addEventListener("click", () => { pomo = !pomo; tmTick(); });
 $("tmClose").addEventListener("click", () => $("timer").close());
 
 // ===== この日の予定を送る =====
@@ -959,6 +994,64 @@ function setTab(t) {
 }
 $("tabs").addEventListener("click", e => { const b = e.target.closest("[data-t]"); if (b) setTab(b.dataset.t); });
 
+// ===== カテゴリ別の時間と週の目標 =====
+function weekMinutes() {
+  const m = Array(8).fill(0);
+  for (let k = weekStart(); k <= today; k = shift(k, 1))
+    for (const it of days[k] || []) if (it.done) m[catOf(it)] += it.end - it.start;
+  return m;
+}
+function drawCats() {
+  const m = weekMinutes(), max = Math.max(60, ...m);
+  $("weekRange").textContent = dayLabel(weekStart()) + "〜";
+  $("catStats").innerHTML = settings.cats.map((n, i) => {
+    const g = settings.goals[i] * 60;
+    if (!m[i] && !g) return "";
+    const pct = g ? Math.min(m[i] / g, 1) * 100 : m[i] / max * 100;
+    return `<li class="${g && m[i] >= g ? "ok" : ""}"><span class="ti" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(n)}</span>
+      <div class="meter"><i style="width:${pct}%;background:${PALETTE[i]}"></i></div>
+      <span class="r">${dur(m[i])}${g ? " / " + settings.goals[i] + "時間" : ""}</span></li>`;
+  }).join("") || `<li class="sub" style="display:block">今週はまだ完了した予定がありません</li>`;
+}
+function checkGoals() {
+  const m = weekMinutes(), wk = weekStart(), got = game.goalDone[wk] = game.goalDone[wk] || [];
+  settings.goals.forEach((h, i) => {
+    if (h > 0 && m[i] >= h * 60 && !got.includes(i)) {
+      got.push(i); game.goalCount++;
+      toast(`週の目標達成：${settings.cats[i]} ${h}時間 +100 XP`, false);
+      gain(100); confetti();
+    }
+  });
+}
+function drawCatEdit() {
+  $("catEdit").innerHTML = settings.cats.map((n, i) => `<div class="catEdit"><i style="background:${PALETTE[i]}"></i>
+    <input type="text" data-cat="${i}" value="${esc(n)}" maxlength="10" aria-label="カテゴリ名">
+    <input type="number" data-goal="${i}" value="${settings.goals[i]}" min="0" max="100" inputmode="numeric" aria-label="週の目標（時間）"></div>`).join("");
+}
+$("catEdit").addEventListener("change", e => {
+  const { cat, goal } = e.target.dataset;
+  if (cat) settings.cats[cat] = e.target.value.trim() || settings.cats[cat];
+  if (goal) settings.goals[goal] = Math.max(0, Math.min(100, Math.round(Number(e.target.value) || 0)));
+  put(SET_KEY, settings); drawColors(); refresh();
+});
+
+// ===== 今日の満足度 =====
+const MOOD_LABELS = ["1 残念", "2", "3 ふつう", "4", "5 最高"];
+function drawMood() {
+  $("mood").innerHTML = MOOD_LABELS.map((l, i) => `<button type="button" data-mood="${i + 1}" aria-pressed="${moods[cur] === i + 1}">${l}</button>`).join("");
+}
+$("mood").addEventListener("click", e => {
+  const v = Number(e.target.dataset.mood);
+  if (!v || cur > today) return;
+  const first = !moods[cur];
+  moods[cur] = v;
+  const limit = shift(today, -400);
+  for (const k of Object.keys(moods)) if (k < limit) delete moods[k];
+  put(MOOD_KEY, moods);
+  if (first) gain(5, e.target);
+  refresh();
+});
+
 // ===== 達成カレンダー =====
 function drawCal() {
   const weeks = 18, first = shift(today, -(weeks * 7 - 1));
@@ -990,7 +1083,7 @@ $("cal").addEventListener("click", e => {
   const k = e.target.dataset.cal;
   if (!k) return;
   const r = archive[k];
-  $("calInfo").textContent = r ? `${dayLabel(k)}：${r[0]}/${r[1]} 完了・+${r[2]} XP` : `${dayLabel(k)}：記録なし`;
+  $("calInfo").textContent = (r ? `${dayLabel(k)}：${r[0]}/${r[1]} 完了・+${r[2]} XP` : `${dayLabel(k)}：記録なし`) + (moods[k] ? `・満足度 ${moods[k]}` : "");
 });
 
 // ===== 日付の切り替え =====

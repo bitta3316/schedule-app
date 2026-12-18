@@ -40,6 +40,15 @@ main[data-tab=grow] section:not([data-tab~=grow]) { display: none; }
 .cal .pad { visibility: hidden; }
 .stats3 { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 8px; text-align: center; margin-top: 10px; }
 .stats3 b { display: block; font-size: 20px; }
+.cats li { display: grid; grid-template-columns: 5.5em minmax(0,1fr) 8em; gap: 8px; align-items: center; border: 0; padding: 3px 0; font-size: 14px; }
+.cats .r { text-align: right; font-size: 13px; color: var(--sub); white-space: nowrap; }
+.cats li.ok .r { color: #2b9a66; font-weight: 700; }
+.catEdit { display: grid; grid-template-columns: 20px minmax(0,1fr) 5.5em; gap: 8px; align-items: center; }
+.catEdit i { width: 20px; height: 20px; border-radius: 50%; }
+.catEdit input { min-height: 40px; padding: 6px 8px; font-size: 16px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); width: 100%; }
+.mood { display: flex; gap: 6px; }
+.mood button { flex: 1; font-size: 14px; padding: 0 4px; }
+.mood button[aria-pressed=true] { background: var(--pri); color: #fff; font-weight: 700; }
 .help { margin: 0; padding-left: 1.2em; font-size: 14px; }
 .help li { display: list-item; border: 0; padding: 2px 0; }
 section { background: var(--card); border-radius: 16px; padding: 14px; margin-bottom: 12px; }
