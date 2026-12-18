@@ -126,6 +126,18 @@
   @keyframes fall { to { transform: translateY(105vh) rotate(720deg); } }
   @media (prefers-reduced-motion: reduce) { .float, .conf { animation: none; display: none; } }
 
+  .mis li, .habit li { display: flex; align-items: center; gap: 8px; border: 0; font-size: 14px; }
+  .mis li { padding: 3px 0; }
+  .mis .mk { width: 1.2em; text-align: center; color: var(--sub); }
+  .mis li.ok .mk { color: #2b9a66; font-weight: 800; }
+  .mis li.ok .n { color: var(--sub); text-decoration: line-through; }
+  .mis .n, .habit .n { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mis .r, .habit .r { color: var(--sub); white-space: nowrap; font-size: 13px; }
+  .mis .xp { color: #f08c00; font-weight: 700; white-space: nowrap; }
+  .habit li { border-bottom: 1px solid var(--line); font-size: 16px; }
+  .habit .x { background: none; color: var(--sub); min-width: 44px; padding: 0 6px; font-size: 14px; }
+  .habit .x.sure { color: var(--red); font-weight: 700; }
+
   /* ===== お知らせ（削除の取り消し） ===== */
   #toast { max-width: calc(100% - 24px); position: fixed; left: 50%; bottom: calc(96px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: #222; color: #fff; border-radius: 12px; padding: 6px 6px 6px 16px; display: flex; gap: 12px; align-items: center; box-shadow: 0 4px 12px rgba(0,0,0,.3); }
   #toast[hidden] { display: none; }
@@ -149,7 +161,9 @@
   <section id="game">
     <div class="gtop"><div><b id="lv"></b><span class="lvname" id="lvName"></span></div><span class="streak" id="streak"></span></div>
     <div class="meter"><i id="xpBar"></i></div>
-    <div class="grow"><span class="sub" id="xpText"></span><button id="badgeBtn" style="font-size:14px;white-space:nowrap;flex:none"></button></div>
+    <div class="sub" style="margin-top:10px;font-weight:600">今日のミッション</div>
+    <ul id="missions" class="mis"></ul>
+    <div class="grow" style="margin-top:6px"><span class="sub" id="xpText"></span><button id="badgeBtn" style="font-size:14px;white-space:nowrap;flex:none"></button></div>
   </section>
   <section>
     <svg id="chart" viewBox="-14 -14 228 228" role="img" aria-label="1日の予定の円グラフ"></svg>
@@ -158,6 +172,14 @@
     <h2><span>チェックリスト</span><span id="progress"></span></h2>
     <div class="meter"><i id="progBar"></i></div>
     <ul id="list"></ul>
+  </section>
+  <section>
+    <h2><span>毎日の習慣</span><span id="habitCount"></span></h2>
+    <ul id="habitList" class="habit"></ul>
+    <form id="habitForm" class="times" style="grid-template-columns:minmax(0,1fr) auto;margin-top:8px">
+      <input type="text" id="habitIn" placeholder="例：ストレッチ、水を飲む" autocomplete="off">
+      <button type="submit">追加</button>
+    </form>
   </section>
   <section>
     <h2><span>やること（時間未定）</span><span id="todoCount"></span></h2>
@@ -241,7 +263,7 @@
 <dialog id="badgeDlg">
   <form>
     <h3 tabindex="-1" autofocus>バッジ</h3>
-    <div class="sub">XP のもらい方：予定を完了すると、長さ5分につき1 XP。時間内（終了から10分以内）に完了すると1.5倍。1日の予定を全部完了すると +50 XP。やることの完了は +5 XP、集中タイマーをやり切ると +10 XP。</div>
+    <div class="sub">XP のもらい方：予定を完了すると、長さ5分につき1 XP。習慣のチェックは +3 XP、今日のミッションはそれぞれ書かれた XP。時間内（終了から10分以内）に完了すると1.5倍。1日の予定を全部完了すると +50 XP。やることの完了は +5 XP、集中タイマーをやり切ると +10 XP。</div>
     <div class="badges" id="badgeList"></div>
     <div class="acts"><button type="button" class="save" id="badgeClose">閉じる</button></div>
   </form>
@@ -298,12 +320,24 @@ function pruneNotes() {
 pruneNotes();
 // ===== ゲームの状態 =====
 const GAME_KEY = "schedule-game";
-let game = Object.assign({ xp: 0, good: [], perfect: [], badges: {}, daily: {}, todoDone: 0, timers: 0, early: false }, get(GAME_KEY, {}));
+let game = Object.assign({ xp: 0, good: [], perfect: [], badges: {}, daily: {}, todoDone: 0, timers: 0, early: false,
+  stats: {}, mset: {}, missions: {}, mCount: 0 }, get(GAME_KEY, {}));
+// stats：日ごとの回数 { "2026-12-18": { timers, todos } }
+// mset：日ごとのミッション { 日付: [id, id, id] }　missions：クリア済み { 日付: [id] }
+const HABIT_KEY = "schedule-habits";
+let habits = get(HABIT_KEY, []); // [{ id, title, log: ["2026-12-18", ...] }]
+function saveHabits() { for (const h of habits) h.log = h.log.slice(-400); put(HABIT_KEY, habits); }
+function hStreak(h) {
+  let k = h.log.includes(today) ? today : shift(today, -1), n = 0;
+  while (h.log.includes(k)) { n++; k = shift(k, -1); }
+  return n;
+}
+function stat() { return game.stats[today] = game.stats[today] || {}; }
 function saveGame() {
   game.good = game.good.slice(-400);
   game.perfect = game.perfect.slice(-400);
   const limit = shift(today, -(KEEP_DAYS - 1));
-  for (const k of Object.keys(game.daily)) if (k < limit) delete game.daily[k];
+  for (const o of [game.daily, game.stats, game.mset, game.missions]) for (const k of Object.keys(o)) if (k < limit) delete o[k];
   put(GAME_KEY, game);
 }
 // レベル：必要な XP が 50, 200, 450, 800 … と増えていく（50 × (レベル-1)²）
@@ -326,7 +360,67 @@ const BADGES = [
   ["early", "早起き", "6時より前に始まる予定を完了する", g => g.early],
   ["focus", "集中の人", "集中タイマーを最後までやり切る", g => g.timers > 0],
   ["todo10", "片付け名人", "やることを10件完了する", g => g.todoDone >= 10],
+  ["habit7", "習慣の鬼", "同じ習慣を7日続ける", () => habits.some(h => hStreak(h) >= 7)],
+  ["m10", "ミッション達成10回", "今日のミッションを合計10回クリアする", g => g.mCount >= 10],
 ];
+
+// ===== 今日のミッション =====
+// [id, 内容, XP, 今日の状況 c から [今の数, 目標] を返す関数]
+const MISSIONS = [
+  ["ontime3", "時間内に予定を3つ完了", 30, c => [c.ontime, 3]],
+  ["morning2", "12時までに予定を2つ完了", 25, c => [c.morning, 2]],
+  ["timer1", "集中タイマーを1回やり切る", 20, c => [c.timers, 1]],
+  ["todo1", "やることを1つ片付ける", 15, c => [c.todos, 1]],
+  ["rate80", "達成率80%以上（%）", 30, c => [Math.round(c.rate * 100), 80]],
+  ["habit", "習慣を全部チェック", 25, c => [c.habitDone, Math.max(c.habitAll, 1)]],
+  ["plan5", "予定を5つ以上立てる", 15, c => [c.planned, 5]],
+  ["memo", "この日のメモを書く", 10, c => [c.memo, 1]],
+];
+// 日付の文字列から毎回同じ乱数を作る（同じ日なら同じミッションになる）
+function seeded(str) {
+  let h = 2166136261;
+  for (const ch of str) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+  return () => { h = Math.imul(h ^ (h >>> 15), 2246822507); h = Math.imul(h ^ (h >>> 13), 3266489909); return ((h ^= h >>> 16) >>> 0) / 4294967296; };
+}
+function todaysMissions() {
+  if (!game.mset[today]) {
+    const r = seeded(today);
+    const pool = MISSIONS.filter(m => m[0] !== "habit" || habits.length); // 習慣がないなら習慣ミッションは出さない
+    game.mset[today] = pool.map(m => [r(), m[0]]).sort((a, b) => a[0] - b[0]).slice(0, 3).map(x => x[1]);
+    saveGame();
+  }
+  return game.mset[today].map(id => MISSIONS.find(m => m[0] === id)).filter(Boolean);
+}
+function mctx() {
+  const a = days[today] || [], done = a.filter(x => x.done), st = game.stats[today] || {};
+  return {
+    ontime: done.filter(x => x.ontime).length,
+    morning: done.filter(x => x.doneAt != null && x.doneAt < 720).length,
+    timers: st.timers || 0, todos: st.todos || 0,
+    rate: a.length ? done.length / a.length : 0, planned: a.length,
+    memo: (notes[today] || "").trim() ? 1 : 0,
+    habitAll: habits.length, habitDone: habits.filter(h => h.log.includes(today)).length,
+  };
+}
+function checkMissions() {
+  const c = mctx(), got = game.missions[today] = game.missions[today] || [];
+  for (const [id, label, xp, f] of todaysMissions()) {
+    const [v, goal] = f(c);
+    if (v >= goal && !got.includes(id)) {
+      got.push(id); game.mCount++;
+      toast(`ミッションクリア：${label.replace("（%）", "")} +${xp} XP`, false);
+      gain(xp);
+    }
+  }
+}
+function drawMissions() {
+  const c = mctx(), got = game.missions[today] || [];
+  $("missions").innerHTML = todaysMissions().map(([id, label, xp, f]) => {
+    const [v, goal] = f(c), ok = got.includes(id);
+    return `<li class="${ok ? "ok" : ""}"><span class="mk">${ok ? "✓" : "○"}</span><span class="n">${label.replace("（%）", "")}</span>
+      <span class="r">${Math.min(v, goal)}/${goal}${id === "rate80" ? "%" : ""}</span><span class="xp">+${xp}</span></li>`;
+  }).join("");
+}
 let templates = {};
 try { templates = JSON.parse(localStorage.getItem(TPL_KEY)) || {}; } catch {}
 function saveTpl() { try { localStorage.setItem(TPL_KEY, JSON.stringify(templates)); } catch {} }
@@ -356,7 +450,7 @@ function save() {
 // ===== 画面を描く =====
 function show(key) { cur = key; items = days[cur] || []; render(); }
 function render() { items.sort((a, b) => a.start - b.start); save(); refresh(); }
-function refresh() { drawGame(); drawHead(); drawNow(); drawChart(); drawList(); drawWeek(); drawTodo(); drawNote(); }
+function refresh() { checkMissions(); drawGame(); drawMissions(); drawHabits(); drawHead(); drawNow(); drawChart(); drawList(); drawWeek(); drawTodo(); drawNote(); }
 function dow(k) { const [y, m, d] = k.split("-").map(Number); return new Date(y, m - 1, d).getDay(); }
 
 function drawHead() {
@@ -725,7 +819,7 @@ function clean(a) {
 }
 $("bkCopy").addEventListener("click", () => {
   save();
-  const txt = JSON.stringify({ days, templates, notes, todos, tplDays, game });
+  const txt = JSON.stringify({ days, templates, notes, todos, tplDays, game, habits });
   navigator.clipboard.writeText(txt)
     .then(() => menuMsg("コピーしました。メモなどに貼り付けて保存してください"))
     .catch(() => { $("bkText").value = txt; $("bkText").select(); menuMsg("自動でコピーできませんでした。下の欄の文字を全部選んでコピーしてください"); });
@@ -742,10 +836,13 @@ $("bkLoad").addEventListener("click", () => {
   for (const w of Object.keys(d.tplDays || {})) if (/^[0-6]$/.test(w) && templates[d.tplDays[w]]) tplDays[w] = d.tplDays[w];
   if (d.game && Number.isInteger(d.game.xp) && d.game.xp > game.xp) { // XP が多いほうを残す
     const g = d.game, dates = a => Array.isArray(a) ? a.filter(k => /^\d{4}-\d{2}-\d{2}$/.test(k)) : [];
-    game = { ...game, xp: g.xp, good: dates(g.good), perfect: dates(g.perfect), todoDone: Number(g.todoDone) || 0, timers: Number(g.timers) || 0, early: g.early === true, badges: {} };
+    game = { ...game, mCount: Number(g.mCount) || 0, xp: g.xp, good: dates(g.good), perfect: dates(g.perfect), todoDone: Number(g.todoDone) || 0, timers: Number(g.timers) || 0, early: g.early === true, badges: {} };
     for (const [id] of BADGES) if (g.badges && /^\d{4}-\d{2}-\d{2}$/.test(g.badges[id])) game.badges[id] = g.badges[id];
     saveGame();
   }
+  if (Array.isArray(d.habits)) for (const h of d.habits) if (h && typeof h.title === "string" && !habits.some(x => x.title === h.title))
+    habits.push({ id: newId(), title: h.title.slice(0, 100), log: Array.isArray(h.log) ? h.log.filter(k => /^\d{4}-\d{2}-\d{2}$/.test(k)) : [] });
+  saveHabits();
   pruneNotes(); put(TODO_KEY, todos); put(TDAY_KEY, tplDays);
   try { localStorage.setItem(KEY, JSON.stringify(days)); } catch {}
   saveTpl();
@@ -810,13 +907,14 @@ function onCheck(box) {
   it.done = box.checked;
   if (it.done && cur <= today) { // 未来の日の予定には XP なし
     let x = Math.max(1, Math.round((it.end - it.start) / 5));
-    if (cur === today && nowMin() <= it.end + 10) x = Math.round(x * 1.5); // 時間内ボーナス
+    if (cur === today && nowMin() <= it.end + 10) { x = Math.round(x * 1.5); it.ontime = true; } // 時間内ボーナス
+    if (cur === today) it.doneAt = nowMin();
     it.xp = x;
     if (it.start < 360) game.early = true;
     gain(x, box);
   } else if (!it.done && it.xp) {
     gain(-it.xp);
-    delete it.xp;
+    delete it.xp; delete it.ontime; delete it.doneAt;
   }
   // 連続記録とパーフェクト
   if (cur <= today) {
@@ -837,6 +935,42 @@ $("badgeBtn").addEventListener("click", () => {
   $("badgeDlg").showModal();
 });
 $("badgeClose").addEventListener("click", () => $("badgeDlg").close());
+
+// ===== 毎日の習慣 =====
+let sureDel = null; // 削除ボタンを1回押した習慣の id（もう1回で削除）
+function drawHabits() {
+  const n = habits.filter(h => h.log.includes(today)).length;
+  $("habitCount").textContent = habits.length ? `今日 ${n}/${habits.length}` : "";
+  $("habitList").innerHTML = habits.map(h => {
+    const st = hStreak(h);
+    return `<li><label class="chk"><input type="checkbox" data-h="${h.id}" ${h.log.includes(today) ? "checked" : ""} aria-label="今日やった"></label>
+      <span class="n">${esc(h.title)}</span><span class="r">${st ? st + "日連続" : ""}</span>
+      <button class="x ${sureDel === h.id ? "sure" : ""}" data-hdel="${h.id}">${sureDel === h.id ? "削除する" : "×"}</button></li>`;
+  }).join("") || `<li class="sub" style="border:0">毎日続けたいことを追加しましょう（今日の分をチェックします）</li>`;
+}
+$("habitForm").addEventListener("submit", e => {
+  e.preventDefault();
+  const t = $("habitIn").value.trim();
+  if (!t) return;
+  habits.push({ id: newId(), title: t.slice(0, 100), log: [] });
+  saveHabits();
+  $("habitIn").value = "";
+  drawHabits();
+});
+$("habitList").addEventListener("click", e => {
+  const { h, hdel } = e.target.dataset;
+  if (h) {
+    const hb = habits.find(x => x.id === Number(h));
+    if (e.target.checked) { hb.log.push(today); saveHabits(); gain(3, e.target); }
+    else { hb.log = hb.log.filter(k => k !== today); saveHabits(); gain(-3); }
+    refresh();
+  } else if (hdel) {
+    const id = Number(hdel);
+    if (sureDel === id) { habits = habits.filter(x => x.id !== id); sureDel = null; saveHabits(); }
+    else sureDel = id;
+    drawHabits();
+  }
+});
 
 // ===== やること（時間未定） =====
 // 開始 s から len 分あいている最初の時刻を探す（見つからなければ null）
@@ -869,7 +1003,7 @@ $("todoList").addEventListener("click", e => {
     const t = todos.find(x => x.id === Number(tdone));
     todos = todos.filter(x => x !== t); put(TODO_KEY, todos); drawTodo();
     toast(`「${t.title}」を完了にしました`, false);
-    game.todoDone++; gain(5, e.target);
+    game.todoDone++; stat().todos = (stat().todos || 0) + 1; gain(5, e.target); refresh();
   } else if (plan) {
     const t = todos.find(x => x.id === Number(plan));
     const base = cur === today ? Math.ceil(nowMin() / 5) * 5 : 540;
@@ -892,6 +1026,7 @@ $("note").addEventListener("input", () => {
   if (v.trim()) notes[cur] = v; else delete notes[cur];
   put(NOTE_KEY, notes);
   $("noteState").textContent = "保存しました";
+  if (cur === today) { checkMissions(); drawGame(); drawMissions(); }
 });
 
 // ===== 集中タイマー =====
@@ -917,7 +1052,7 @@ function tmTick() {
     tmEnd = null; tmRest = 0;
     clearInterval(tmLoop);
     beep(); navigator.vibrate?.([300, 150, 300]);
-    game.timers++; gain(10);
+    game.timers++; stat().timers = (stat().timers || 0) + 1; gain(10); refresh();
     tmTick();
   }
 }
