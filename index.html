@@ -44,6 +44,7 @@
     <h2><span>チェックリスト</span><span id="progress"></span></h2>
     <div class="meter"><i id="progBar"></i></div>
     <ul id="list"></ul>
+    <div class="acts" style="margin-top:8px"><button id="shareBtn" style="flex:1">この日の予定を送る・コピー</button></div>
   </section>
   <section>
     <h2><span>毎日の習慣</span><span id="habitCount"></span></h2>
@@ -85,6 +86,7 @@
       <span>〜</span>
       <input type="time" id="end" required aria-label="終了">
     </div>
+    <input type="text" id="itemNote" placeholder="メモ（任意）例：教科書 p.30〜" autocomplete="off">
     <div class="chips" id="lens"></div>
     <div class="colors" id="colors"></div>
     <div id="shiftBox"><div class="sub">遅れたとき：この予定から後ろを全部ずらす</div><div class="chips" id="shifts"></div></div>
@@ -108,6 +110,9 @@
     <ul id="tplList" class="tpl"></ul>
     <div class="sub">見本から追加（追加したあと、自由に直せます）</div>
     <div class="chips" id="presets"></div>
+    <h3>テーマ色</h3>
+    <div class="sub">レベルが上がると、新しい色が使えるようになります。</div>
+    <div class="themes" id="themes"></div>
     <h3>お知らせ</h3>
     <div class="sub">アプリを開いている間、予定の開始時刻になると知らせます。通知を許可すると、画面を見ていなくても通知が出ます（iPhone はホーム画面に追加したアプリのみ。アプリを完全に閉じていると届きません）。</div>
     <div class="toggle"><span>開始時刻のお知らせ</span><button type="button" id="setAlert"></button></div>

@@ -148,8 +148,16 @@ function drawMissions() {
       <span class="r">${Math.min(v, goal)}/${goal}${id === "rate80" ? "%" : ""}</span><span class="xp">+${xp}</span></li>`;
   }).join("");
 }
+// テーマ色：[名前, 解放されるレベル, 色]
+const THEMES = [["青", 1, "#2f6fec"], ["緑", 3, "#2b9a66"], ["オレンジ", 5, "#e8590c"], ["紫", 8, "#7048e8"], ["ピンク", 12, "#d6336c"], ["黒", 16, "#212529"]];
 const SET_KEY = "schedule-settings";
-let settings = Object.assign({ alerts: true, sound: true }, get(SET_KEY, {}));
+let settings = Object.assign({ alerts: true, sound: true, theme: "#2f6fec" }, get(SET_KEY, {}));
+function applyTheme() {
+  const t = THEMES.find(x => x[2] === settings.theme) || THEMES[0];
+  document.documentElement.style.setProperty("--pri", t[2]);
+  document.querySelector('meta[name="theme-color"]').content = t[2];
+}
+applyTheme();
 let templates = {};
 try { templates = JSON.parse(localStorage.getItem(TPL_KEY)) || {}; } catch {}
 function saveTpl() { try { localStorage.setItem(TPL_KEY, JSON.stringify(templates)); } catch {} }
@@ -276,7 +284,7 @@ function drawList() {
       <button class="item" data-edit="${it.id}">
         <span class="bar" style="background:${it.color}"></span>
         <span class="tm">${toHHMM(it.start)}〜${toHHMM(it.end)}</span>
-        <span class="ti">${esc(it.title)}</span>
+        <span class="ti">${esc(it.title)}${it.note ? `<span class="nt">${esc(it.note)}</span>` : ""}</span>
         <span class="d">${dur(it.end - it.start)}</span>
       </button></li>`;
     last = it.end;
@@ -345,6 +353,7 @@ function openSheet(it, start) {
     e = Math.min(s + 30, nx ? nx.start : 1440); // 次の予定とぶつからない長さにする
   }
   $("title").value = it ? it.title : "";
+  $("itemNote").value = it && it.note || "";
   $("start").value = toInput(s);
   $("end").value = toInput(e);
   pickColor(it ? it.color : PALETTE[items.length % PALETTE.length]);
@@ -397,8 +406,9 @@ $("form").addEventListener("submit", e => {
   if (en <= s) { $("msg").textContent = "終了は開始より後にしてください"; return; }
   const hit = items.find(it => it.id !== editId && s < it.end && it.start < en);
   if (hit) { $("msg").textContent = `「${hit.title}」（${toHHMM(hit.start)}〜${toHHMM(hit.end)}）と重なっています`; return; }
-  if (editId) Object.assign(items.find(it => it.id === editId), { title, start: s, end: en, color });
-  else items.push({ id: newId(), title, start: s, end: en, color, done: false });
+  const note = $("itemNote").value.trim().slice(0, 200);
+  if (editId) Object.assign(items.find(it => it.id === editId), { title, start: s, end: en, color, note });
+  else items.push({ id: newId(), title, start: s, end: en, color, note, done: false });
   if (!editId && planTodo) { todos = todos.filter(t => t.id !== planTodo); put(TODO_KEY, todos); }
   $("dlg").close();
   render();
@@ -520,7 +530,7 @@ $("tplSave").addEventListener("click", () => {
   const n = $("tplName").value.trim();
   if (!n) return menuMsg("テンプレートの名前を入れてください");
   if (!items.length) return menuMsg("表示中の日に予定がありません");
-  templates[n] = items.map(({ title, start, end, color }) => ({ title, start, end, color }));
+  templates[n] = items.map(({ title, start, end, color, note }) => ({ title, start, end, color, note }));
   saveTpl(); drawTpl();
   $("tplName").value = "";
   menuMsg(`「${n}」を保存しました`);
@@ -544,7 +554,8 @@ function clean(a) {
   return Array.isArray(a) ? a.filter(x => x && typeof x.title === "string" && Number.isInteger(x.start) && Number.isInteger(x.end)
       && 0 <= x.start && x.start < x.end && x.end <= 1440)
     .map(x => ({ id: newId(), title: x.title.slice(0, 100), start: x.start, end: x.end,
-      color: /^#[0-9a-f]{6}$/i.test(x.color) ? x.color : PALETTE[0], done: x.done === true })) : [];
+      color: /^#[0-9a-f]{6}$/i.test(x.color) ? x.color : PALETTE[0], done: x.done === true,
+      note: typeof x.note === "string" ? x.note.slice(0, 200) : "" })) : [];
 }
 $("bkCopy").addEventListener("click", () => {
   save();
@@ -559,7 +570,7 @@ $("bkLoad").addEventListener("click", () => {
   if (!d || typeof d.days !== "object") return menuMsg("データの形式が正しくありません");
   let n = 0;
   for (const k of Object.keys(d.days)) if (/^\d{4}-\d{2}-\d{2}$/.test(k)) { const a = clean(d.days[k]); if (a.length) { days[k] = a; n++; } }
-  for (const t of Object.keys(d.templates || {})) { const a = clean(d.templates[t]); if (a.length) templates[t] = a.map(({ title, start, end, color }) => ({ title, start, end, color })); }
+  for (const t of Object.keys(d.templates || {})) { const a = clean(d.templates[t]); if (a.length) templates[t] = a.map(({ title, start, end, color, note }) => ({ title, start, end, color, note })); }
   for (const k of Object.keys(d.notes || {})) if (/^\d{4}-\d{2}-\d{2}$/.test(k) && typeof d.notes[k] === "string") notes[k] = d.notes[k].slice(0, 5000);
   if (Array.isArray(d.todos)) for (const t of d.todos) if (t && typeof t.title === "string" && !todos.some(x => x.title === t.title)) todos.push({ id: newId(), title: t.title.slice(0, 100) });
   for (const w of Object.keys(d.tplDays || {})) if (/^[0-6]$/.test(w) && templates[d.tplDays[w]]) tplDays[w] = d.tplDays[w];
@@ -644,7 +655,11 @@ function gain(n, el) {
     floatText(`+${n} XP`, r.left, r.top);
   }
   saveGame();
-  if (lvl(game.xp) > before) { toast(`レベルアップ！ Lv.${lvl(game.xp)}「${lvTitle(lvl(game.xp))}」`, false); confetti(); }
+  if (lvl(game.xp) > before) {
+    const l = lvl(game.xp), nt = THEMES.find(t => t[1] > before && t[1] <= l);
+    toast(`レベルアップ！ Lv.${l}「${lvTitle(l)}」` + (nt ? `・テーマ「${nt[0]}」解放` : ""), false);
+    confetti();
+  }
   checkBadges();
 }
 function checkBadges() {
@@ -837,6 +852,27 @@ $("tmGo").addEventListener("click", () => {
 $("tmReset").addEventListener("click", () => { tmEnd = null; tmRest = null; clearInterval(tmLoop); tmTick(); });
 $("tmClose").addEventListener("click", () => $("timer").close());
 
+// ===== この日の予定を送る =====
+$("shareBtn").addEventListener("click", () => {
+  const text = `${dayLabel(cur)}の予定\n` + (items.map(it => `${it.done ? "✓" : "・"} ${toHHMM(it.start)}〜${toHHMM(it.end)} ${it.title}${it.note ? "（" + it.note + "）" : ""}`).join("\n") || "予定はありません");
+  // スマホなら共有メニュー（LINE など）、使えなければコピー
+  if (navigator.share) navigator.share({ text }).catch(() => {});
+  else navigator.clipboard.writeText(text).then(() => toast("コピーしました", false)).catch(() => toast("コピーできませんでした", false));
+});
+
+// ===== スワイプで日付を切り替え =====
+let sx = null, sy = 0;
+document.querySelector("main").addEventListener("touchstart", e => {
+  if (e.target.closest("input, textarea, svg")) { sx = null; return; } // 入力中や円グラフの上では切り替えない
+  sx = e.touches[0].clientX; sy = e.touches[0].clientY;
+}, { passive: true });
+document.querySelector("main").addEventListener("touchend", e => {
+  if (sx === null) return;
+  const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
+  sx = null;
+  if (Math.abs(dx) > 70 && Math.abs(dy) < 50) show(shift(cur, dx < 0 ? 1 : -1)); // 左へなぞる＝次の日
+}, { passive: true });
+
 // ===== 開始時刻のお知らせ =====
 let lastAlert = nowMin(); // 前回調べた時刻（開いた瞬間より前の予定は知らせない）
 function checkAlerts() {
@@ -854,7 +890,18 @@ function checkAlerts() {
   }
   lastAlert = n;
 }
+function drawThemes() {
+  const l = lvl(game.xp);
+  $("themes").innerHTML = THEMES.map(([n, need, c]) => `<button type="button" data-theme="${c}" style="background:${c}"
+    ${l < need ? "disabled" : ""} aria-pressed="${settings.theme === c}">${l < need ? `Lv.${need}` : n}</button>`).join("");
+}
+$("themes").addEventListener("click", e => {
+  const c = e.target.dataset.theme;
+  if (!c || e.target.disabled) return;
+  settings.theme = c; put(SET_KEY, settings); applyTheme(); drawThemes();
+});
 function drawSettings() {
+  drawThemes();
   $("setAlert").textContent = settings.alerts ? "オン" : "オフ";
   $("setAlert").setAttribute("aria-pressed", settings.alerts);
   $("setSound").textContent = settings.sound ? "オン" : "オフ";

@@ -45,6 +45,7 @@ li.flash { animation: flash 1s; }
 .item .bar { align-self: stretch; border-radius: 2px; }
 .item .tm { font-variant-numeric: tabular-nums; font-size: 14px; color: var(--sub); white-space: nowrap; }
 .item .ti { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.item .nt { display: block; font-size: 12px; font-weight: 400; color: var(--sub); overflow: hidden; text-overflow: ellipsis; }
 .item .d { font-size: 13px; color: var(--sub); white-space: nowrap; }
 li.done .ti { text-decoration: line-through; color: var(--sub); font-weight: 400; }
 li.gap { border-bottom: 1px dashed var(--line); }
@@ -99,6 +100,10 @@ textarea { width: 100%; min-height: 80px; font-family: inherit; font-size: 16px;
 .week li.today .wk { font-weight: 700; color: var(--pri); }
 
 /* ===== ゲーム ===== */
+.themes { display: flex; flex-wrap: wrap; gap: 8px; }
+.themes button { color: #fff; font-size: 14px; min-width: 72px; }
+.themes button:disabled { opacity: .35; cursor: default; }
+.themes button[aria-pressed=true] { outline: 3px solid var(--ink); outline-offset: 2px; }
 .gwrap { display: grid; grid-template-columns: 96px minmax(0,1fr); gap: 12px; align-items: center; }
 #tree { width: 96px; height: 84px; display: block; }
 .toggle { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
