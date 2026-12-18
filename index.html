@@ -44,7 +44,7 @@
     <h2><span>チェックリスト</span><span id="progress"></span></h2>
     <div class="meter"><i id="progBar"></i></div>
     <ul id="list"></ul>
-    <div class="acts" style="margin-top:8px"><button id="shareBtn" style="flex:1">この日の予定を送る・コピー</button></div>
+    <div class="acts" style="margin-top:8px"><button id="bulkBtn" style="flex:1">まとめて入力</button><button id="shareBtn" style="flex:1">送る・コピー</button></div>
   </section>
   <section data-tab="habit">
     <h2><span>毎日の習慣</span><span id="habitCount"></span></h2>
@@ -117,7 +117,8 @@
     <div class="chips" id="lens"></div>
     <div class="colors" id="colors"></div>
     <div class="sub" id="catName"></div>
-    <div id="shiftBox"><div class="sub">この予定から後ろを全部ずらす（早く終わったら −、遅れたら ＋）</div><div class="chips" id="shifts"></div></div>
+    <div id="shiftBox"><div class="sub">この予定から後ろを全部ずらす（早く終わったら −、遅れたら ＋）</div><div class="chips" id="shifts"></div>
+      <button type="button" id="dupBtn" style="margin-top:8px;width:100%">この予定のすぐ後に複製する</button></div>
     <p id="msg"></p>
     <div class="acts">
       <button type="button" class="del" id="del">削除</button>
@@ -196,6 +197,19 @@
     <h3 tabindex="-1" autofocus id="repTitle">先週のまとめ</h3>
     <div id="repBody"></div>
     <div class="acts"><button type="button" class="save" id="repClose">閉じる</button></div>
+  </form>
+</dialog>
+
+<dialog id="bulk">
+  <form>
+    <h3 tabindex="-1" autofocus>まとめて入力</h3>
+    <div class="sub">1行に1つずつ書きます。終わりの時刻か「○分」がなければ、次の行の開始まで（最後の行は30分）になります。</div>
+    <textarea id="bulkText" rows="7" placeholder="9:00-10:00 数学&#10;10:10 英語 45分&#10;13:00 部活 90分&#10;19:00 夕食"></textarea>
+    <ul class="prev" id="bulkPrev"></ul>
+    <div class="acts">
+      <button type="button" id="bulkCancel">キャンセル</button>
+      <button type="button" class="save" id="bulkAdd">追加</button>
+    </div>
   </form>
 </dialog>
 

@@ -229,10 +229,20 @@ function drawHead() {
   $("toToday").hidden = cur === today;
 }
 
+// 初めて使う人か（予定・テンプレート・XP がどれもない）
+function isFirst() { return !Object.keys(days).length && !Object.keys(templates).length && game.xp === 0; }
+function welcomeHtml() {
+  return `<div class="welcome"><b>はじめまして！</b><br>
+      分刻みで1日の予定を立てて、終わったらチェックしていくアプリです。完了するたびに XP がたまり、レベルや木が育ちます。<br>
+      まずは見本で1日を作ってみましょう（あとで自由に直せます）。
+      <div class="acts">${Object.keys(PRESETS).map(n => `<button data-start="${esc(n)}">${esc(n)}</button>`).join("")}</div>
+      <div class="acts"><button data-bulk>まとめて入力</button><button data-new>自分で1つ追加</button></div></div>`;
+}
 function drawNow() {
   const box = $("nowBox");
   box.hidden = cur !== today;
   if (box.hidden) return;
+  if (isFirst()) { box.innerHTML = welcomeHtml(); return; }
   const n = nowMin();
   const c = items.find(it => it.start <= n && n < it.end);
   const nx = items.find(it => it.start > n);
@@ -425,6 +435,17 @@ $("title").addEventListener("input", () => {
   $("end").value = toInput(Math.min(toMin($("start").value) + h.len, 1440));
 });
 
+// 複製：同じ長さで、この予定のすぐ後に入れる
+$("dupBtn").addEventListener("click", () => {
+  const it = items.find(x => x.id === editId), len = it.end - it.start, s = it.end, e = s + len;
+  if (e > 1440 || items.some(x => s < x.end && x.start < e)) { $("msg").textContent = "すぐ後があいていないので、複製できません"; return; }
+  snap();
+  items.push({ ...it, id: newId(), start: s, end: e, done: false, xp: undefined, ontime: undefined, doneAt: undefined });
+  $("dlg").close();
+  render();
+  toast(`「${it.title}」を ${toHHMM(s)} に複製しました`);
+});
+
 // 遅れたとき：この予定と、それより後の予定をまとめて後ろへずらす
 $("shifts").addEventListener("click", e => {
   const d = Number(e.target.dataset.sh);
@@ -492,6 +513,13 @@ $("toastBtn").addEventListener("click", () => {
 });
 
 // ===== リストと円グラフの操作 =====
+$("nowBox").addEventListener("click", e => {
+  const t = e.target.closest("[data-start],[data-bulk],[data-new]");
+  if (!t) return;
+  if (t.dataset.start) { addPreset(t.dataset.start); applyTpl(t.dataset.start); }
+  else if (t.dataset.bulk !== undefined) openBulk();
+  else openSheet(null);
+});
 $("list").addEventListener("click", e => {
   const t = e.target.closest("[data-chk],[data-edit],[data-gap],[data-copy],[data-tpl]");
   if (!t) return;
@@ -543,14 +571,17 @@ const PRESETS = {
     ["17:00", "18:00", "運動・散歩", 3], ["19:00", "20:00", "夕食", 2], ["20:00", "22:00", "自由時間", 6],
     ["23:00", "24:00", "睡眠", 7]],
 };
+function addPreset(n) {
+  // "24:00" は toMin で 1440 になる
+  if (!templates[n]) templates[n] = PRESETS[n].map(([a, b, title, c]) => ({ title, start: toMin(a), end: toMin(b), color: PALETTE[c] }));
+  saveTpl();
+}
 $("presets").innerHTML = Object.keys(PRESETS).map(n => `<button type="button" data-preset="${esc(n)}">＋ ${esc(n)}</button>`).join("");
 $("presets").addEventListener("click", e => {
   const n = e.target.dataset.preset;
   if (!n) return;
   if (templates[n]) return menuMsg(`「${n}」はもうあります`);
-  // "24:00" は toMin で 1440 になる
-  templates[n] = PRESETS[n].map(([a, b, title, c]) => ({ title, start: toMin(a), end: toMin(b), color: PALETTE[c] }));
-  saveTpl(); drawTpl();
+  addPreset(n); drawTpl();
   menuMsg(`「${n}」を追加しました。「この日に入れる」で使えます`);
 });
 
@@ -608,6 +639,7 @@ function clean(a) {
 }
 $("bkCopy").addEventListener("click", () => {
   save();
+  settings.lastBackup = today; put(SET_KEY, settings);
   const txt = JSON.stringify({ days, templates, notes, todos, tplDays, game, habits, archive, moods, settings });
   navigator.clipboard.writeText(txt)
     .then(() => menuMsg("コピーしました。メモなどに貼り付けて保存してください"))
@@ -931,6 +963,53 @@ $("tmReset").addEventListener("click", () => { tmEnd = null; tmRest = null; tmBr
 $("tmPomo").addEventListener("click", () => { pomo = !pomo; tmTick(); });
 $("tmClose").addEventListener("click", () => $("timer").close());
 
+// ===== まとめて入力 =====
+// 1行を読み取る：「9:00-10:00 数学」「10:10 英語 45分」「13:00 部活」
+function parseLine(line) {
+  line = line.replace(/[０-９：]/g, c => c === "：" ? ":" : String.fromCharCode(c.charCodeAt(0) - 0xFEE0)).trim(); // 全角→半角
+  const m = line.match(/^(\d{1,2}):(\d{2})(?:\s*[-~〜ー－]\s*(\d{1,2}):(\d{2}))?\s+(.+?)(?:\s+(\d+)\s*分)?$/);
+  if (!m) return null;
+  const s = Number(m[1]) * 60 + Number(m[2]);
+  const e = m[3] ? Number(m[3]) * 60 + Number(m[4]) : m[6] ? s + Number(m[6]) : null;
+  return { start: s, end: e === 0 && s > 0 ? 1440 : e, title: m[5].slice(0, 100) };
+}
+function bulkItems() {
+  const lines = $("bulkText").value.split("\n").map(l => l.trim()).filter(Boolean);
+  const rows = lines.map(l => ({ line: l, it: parseLine(l) }));
+  const ok = rows.filter(r => r.it).map(r => r.it);
+  ok.forEach((it, i) => { if (it.end === null) it.end = Math.min(i + 1 < ok.length && ok[i + 1].start > it.start ? ok[i + 1].start : it.start + 30, 1440); });
+  const H2 = history(), taken = [...items];
+  for (const r of rows) {
+    if (!r.it) { r.err = "読み取れません"; continue; }
+    const it = r.it;
+    if (it.start >= 1440 || it.end <= it.start) r.err = "時刻がおかしい";
+    else if (taken.some(x => it.start < x.end && x.start < it.end)) r.err = "ほかの予定と重なる";
+    else {
+      it.color = H2[it.title] ? H2[it.title].color : PALETTE[(items.length + taken.length) % PALETTE.length];
+      taken.push(it);
+    }
+  }
+  return rows;
+}
+function drawBulk() {
+  $("bulkPrev").innerHTML = bulkItems().map(r => r.err
+    ? `<li class="bad">× ${esc(r.line)}（${r.err}）</li>`
+    : `<li><span class="tm">${toHHMM(r.it.start)}〜${toHHMM(r.it.end)}</span><span>${esc(r.it.title)}</span></li>`).join("");
+}
+function openBulk() { $("bulkText").value = ""; drawBulk(); $("bulk").showModal(); }
+$("bulkBtn").addEventListener("click", openBulk);
+$("bulkText").addEventListener("input", drawBulk);
+$("bulkCancel").addEventListener("click", () => $("bulk").close());
+$("bulkAdd").addEventListener("click", () => {
+  const good = bulkItems().filter(r => !r.err).map(r => r.it);
+  if (!good.length) return;
+  snap();
+  for (const it of good) items.push({ id: newId(), title: it.title, start: it.start, end: it.end, color: it.color, note: "", done: false });
+  $("bulk").close();
+  render();
+  toast(`${good.length}件を追加しました`);
+});
+
 // ===== この日の予定を送る =====
 $("shareBtn").addEventListener("click", () => {
   const text = `${dayLabel(cur)}の予定\n` + (items.map(it => `${it.done ? "✓" : "・"} ${toHHMM(it.start)}〜${toHHMM(it.end)} ${it.title}${it.note ? "（" + it.note + "）" : ""}`).join("\n") || "予定はありません");
@@ -1161,6 +1240,11 @@ setInterval(() => {
 }, 15000);
 
 show(today);
+// バックアップを2週間していなければ、週に1回まで知らせる
+if (Object.keys(archive).length >= 3 && (settings.lastBackup || "") < shift(today, -14) && get("schedule-bkremind", "") < shift(today, -6)) {
+  put("schedule-bkremind", today);
+  setTimeout(() => toast("しばらくバックアップしていません（☰ → バックアップ）", false), 2500);
+}
 if (get("schedule-report", "") !== weekStart()) {
   put("schedule-report", weekStart());
   const s = weekSum(shift(weekStart(), -7));
