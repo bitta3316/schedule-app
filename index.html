@@ -72,7 +72,7 @@
   dialog::backdrop { background: rgba(0,0,0,.4); }
   dialog form { display: grid; gap: 12px; padding: 18px 16px calc(18px + env(safe-area-inset-bottom)); }
   dialog h3 { margin: 0; font-size: 18px; }
-  dialog input[type=text], dialog input[type=time] { width: 100%; font-size: 16px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); min-height: 44px; }
+  input[type=text], input[type=time] { width: 100%; font-size: 16px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); min-height: 44px; }
   .times { display: grid; grid-template-columns: minmax(0,1fr) auto minmax(0,1fr); gap: 8px; align-items: center; }
   .chips { display: flex; flex-wrap: wrap; gap: 6px; }
   .chips button { min-height: 36px; font-size: 14px; border-radius: 18px; }
@@ -87,8 +87,20 @@
 
   #shiftBox[hidden] { display: none; }
   dialog { max-height: 90vh; overflow: auto; }
-  textarea { width: 100%; min-height: 80px; font: 14px/1.4 monospace; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--ink); padding: 8px; }
-  .tpl li { padding: 4px 0; }
+  textarea { width: 100%; min-height: 80px; font-family: inherit; font-size: 16px; line-height: 1.5; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--ink); padding: 8px; }
+  .tpl li { padding: 6px 0; flex-wrap: wrap; }
+  .wdays { display: flex; gap: 4px; width: 100%; }
+  .wdays button { flex: 1; min-height: 40px; padding: 0; font-size: 14px; }
+  .wdays button[aria-pressed=true], .chips button[aria-pressed=true] { background: var(--pri); color: #fff; }
+  .todo li { padding: 2px 0; }
+  .todo .n { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-left: 4px; }
+  .todo button { font-size: 14px; padding: 0 10px; }
+  .nowacts { display: flex; gap: 8px; margin-top: 10px; }
+  .nowacts button { font-size: 14px; }
+  #tmLeft { font-size: 64px; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; line-height: 1.1; }
+  #tmLeft.end { color: var(--red); }
+  #tmBadge { font-variant-numeric: tabular-nums; }
+  #tmBadge[hidden] { display: none; }
   .tpl .n { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .tpl .del { background: none; color: var(--red); }
   .week li { display: grid; grid-template-columns: 6.5em minmax(0,1fr) 3.5em; gap: 8px; align-items: center; border: 0; padding: 2px 0; }
@@ -125,6 +137,18 @@
     <ul id="list"></ul>
   </section>
   <section>
+    <h2><span>やること（時間未定）</span><span id="todoCount"></span></h2>
+    <form id="todoForm" class="times" style="grid-template-columns:minmax(0,1fr) auto">
+      <input type="text" id="todoIn" placeholder="例：図書館に本を返す" autocomplete="off">
+      <button type="submit">追加</button>
+    </form>
+    <ul id="todoList" class="todo"></ul>
+  </section>
+  <section>
+    <h2><span>この日のメモ</span><span id="noteState"></span></h2>
+    <textarea id="note" placeholder="持ち物、気づいたことなど"></textarea>
+  </section>
+  <section>
     <h2><span>この1週間</span><span id="weekSum"></span></h2>
     <ul class="week" id="week"></ul>
     <h2 style="margin-top:14px"><span>時間を使った予定 TOP5（1週間）</span></h2>
@@ -159,7 +183,7 @@
 <dialog id="menu">
   <form id="menuForm">
     <h3 tabindex="-1" autofocus>テンプレート</h3>
-    <div class="sub">決まった1日の流れを保存して、別の日にまとめて入れられます。</div>
+    <div class="sub">決まった1日の流れを保存して、別の日にまとめて入れられます。曜日を選んでおくと、その曜日に予定が空のままアプリを開いたとき自動で入ります。</div>
     <div class="times" style="grid-template-columns:minmax(0,1fr) auto">
       <input type="text" id="tplName" placeholder="名前（例：平日）">
       <button type="button" id="tplSave">表示中の日を保存</button>
@@ -172,6 +196,20 @@
     <button type="button" id="bkLoad">貼り付けたデータを読み込む</button>
     <p id="menuMsg" class="sub" style="margin:0"></p>
     <div class="acts"><button type="button" class="save" id="menuClose">閉じる</button></div>
+  </form>
+</dialog>
+
+<dialog id="timer">
+  <form>
+    <h3 tabindex="-1" autofocus>集中タイマー</h3>
+    <div id="tmLeft">25:00</div>
+    <div class="sub" id="tmInfo" style="text-align:center"></div>
+    <div class="chips" id="tmPre"></div>
+    <div class="acts">
+      <button type="button" id="tmReset">リセット</button>
+      <button type="button" class="save" id="tmGo">スタート</button>
+    </div>
+    <button type="button" id="tmClose">閉じる（タイマーは動いたまま）</button>
   </form>
 </dialog>
 
@@ -211,6 +249,19 @@ let items = [];    // 表示中の日の予定
 let editId = null; // 編集中の予定の id（追加のときは null）
 let color = PALETTE[0];
 let undo = null;   // 取り消し用：{ key: 日付, items: 変更前の予定 }
+// 小さな保存ヘルパー
+function get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }
+function put(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+const NOTE_KEY = "schedule-notes", TODO_KEY = "schedule-todos", TDAY_KEY = "schedule-tpl-days", AUTO_KEY = "schedule-auto";
+let notes = get(NOTE_KEY, {});     // { "2026-12-18": "メモ" }
+let todos = get(TODO_KEY, []);     // [{ id, title }]
+let tplDays = get(TDAY_KEY, {});   // { "1": "平日", ... }（曜日番号 0=日 → テンプレート名）
+function pruneNotes() {
+  const limit = shift(today, -(KEEP_DAYS - 1));
+  for (const k of Object.keys(notes)) if (k < limit) delete notes[k];
+  put(NOTE_KEY, notes);
+}
+pruneNotes();
 let templates = {};
 try { templates = JSON.parse(localStorage.getItem(TPL_KEY)) || {}; } catch {}
 function saveTpl() { try { localStorage.setItem(TPL_KEY, JSON.stringify(templates)); } catch {} }
@@ -240,7 +291,8 @@ function save() {
 // ===== 画面を描く =====
 function show(key) { cur = key; items = days[cur] || []; render(); }
 function render() { items.sort((a, b) => a.start - b.start); save(); refresh(); }
-function refresh() { drawHead(); drawNow(); drawChart(); drawList(); drawWeek(); }
+function refresh() { drawHead(); drawNow(); drawChart(); drawList(); drawWeek(); drawTodo(); drawNote(); }
+function dow(k) { const [y, m, d] = k.split("-").map(Number); return new Date(y, m - 1, d).getDay(); }
 
 function drawHead() {
   const [y, m, d] = cur.split("-").map(Number);
@@ -268,7 +320,10 @@ function drawNow() {
   }
   html += nx ? `<div class="sub" style="margin-top:8px">次：<b style="font-size:15px;color:var(--ink)">${esc(nx.title)}</b> ${toHHMM(nx.start)}〜（あと ${dur(nx.start - n)}）</div>`
              : `<div class="sub" style="margin-top:8px">このあとの予定はありません</div>`;
+  html += `<div class="nowacts"><button id="tmOpen">⏱ 集中タイマー <span id="tmBadge" hidden></span></button></div>`;
   box.innerHTML = html;
+  $("tmOpen").onclick = openTimer;
+  tmTick();
 }
 
 // 経過分 → 円周上の座標（0:00 が真上、時計回り）
@@ -320,6 +375,7 @@ function drawList() {
   if (!items.length) {
     const prev = days[shift(cur, -1)];
     $("list").innerHTML = `<li class="empty" style="display:block;border:0">予定はまだありません。右下の ＋ から追加できます。
+      ${tplFor(cur) ? `<br><button data-tpl="${esc(tplFor(cur))}">「${esc(tplFor(cur))}」を入れる</button>` : ""}
       ${prev && prev.length ? `<br><button data-copy>前日の予定（${prev.length}件）をコピー</button>` : ""}</li>`;
     return;
   }
@@ -374,6 +430,7 @@ function history() {
   return h;
 }
 let H = {};
+let planTodo = null; // 「時間を決める」で開いたやることの id
 
 // ===== 入力シート =====
 function pickColor(c) {
@@ -382,6 +439,7 @@ function pickColor(c) {
 }
 function openSheet(it, start) {
   editId = it ? it.id : null;
+  planTodo = null;
   $("dlgTitle").textContent = it ? "予定を編集" : "予定を追加";
   $("del").hidden = !it;
   $("shiftBox").hidden = !it;
@@ -453,6 +511,7 @@ $("form").addEventListener("submit", e => {
   if (hit) { $("msg").textContent = `「${hit.title}」（${toHHMM(hit.start)}〜${toHHMM(hit.end)}）と重なっています`; return; }
   if (editId) Object.assign(items.find(it => it.id === editId), { title, start: s, end: en, color });
   else items.push({ id: newId(), title, start: s, end: en, color, done: false });
+  if (!editId && planTodo) { todos = todos.filter(t => t.id !== planTodo); put(TODO_KEY, todos); }
   $("dlg").close();
   render();
 });
@@ -468,8 +527,9 @@ $("del").addEventListener("click", () => {
 
 // ===== お知らせ =====
 let toastTimer;
-function toast(text) {
+function toast(text, canUndo = true) {
   $("toastText").textContent = text;
+  $("toastBtn").hidden = !canUndo;
   $("toast").hidden = false;
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { $("toast").hidden = true; undo = null; }, 5000);
@@ -486,11 +546,12 @@ $("toastBtn").addEventListener("click", () => {
 
 // ===== リストと円グラフの操作 =====
 $("list").addEventListener("click", e => {
-  const t = e.target.closest("[data-chk],[data-edit],[data-gap],[data-copy]");
+  const t = e.target.closest("[data-chk],[data-edit],[data-gap],[data-copy],[data-tpl]");
   if (!t) return;
   if (t.dataset.chk) { items.find(it => it.id === Number(t.dataset.chk)).done = t.checked; render(); }
   else if (t.dataset.edit) openSheet(items.find(it => it.id === Number(t.dataset.edit)));
   else if (t.dataset.gap) openSheet(null, Number(t.dataset.gap));
+  else if (t.dataset.tpl) applyTpl(t.dataset.tpl);
   else if (t.dataset.copy !== undefined) {
     snap();
     items = days[shift(cur, -1)].map(it => ({ ...it, id: newId(), done: false }));
@@ -512,11 +573,19 @@ $("week").addEventListener("click", e => {
 
 // ===== メニュー（テンプレート・バックアップ） =====
 function menuMsg(t) { $("menuMsg").textContent = t; }
+function tplFor(k) { const n = tplDays[dow(k)]; return n && templates[n] ? n : null; }
+function applyTpl(n) {
+  snap();
+  items = templates[n].map(x => ({ ...x, id: newId(), done: false }));
+  render();
+  toast(`「${n}」を入れました`);
+}
 function drawTpl() {
   const names = Object.keys(templates);
   $("tplList").innerHTML = names.length ? names.map(n => `<li><span class="n">${esc(n)}（${templates[n].length}件）</span>
     <button type="button" data-apply="${esc(n)}">この日に入れる</button>
-    <button type="button" class="del" data-tdel="${esc(n)}">削除</button></li>`).join("")
+    <button type="button" class="del" data-tdel="${esc(n)}">削除</button>
+    <div class="wdays">${[...WEEK].map((w, i) => `<button type="button" data-wd="${i}" data-name="${esc(n)}" aria-pressed="${tplDays[i] === n}">${w}</button>`).join("")}</div></li>`).join("")
     : `<li class="sub" style="display:block;border:0">まだありません</li>`;
 }
 $("menuBtn").addEventListener("click", () => { drawTpl(); menuMsg(""); $("menu").showModal(); });
@@ -534,15 +603,15 @@ $("tplSave").addEventListener("click", () => {
 });
 $("tplList").addEventListener("click", e => {
   const { apply, tdel } = e.target.dataset;
-  if (apply) {
-    snap();
-    items = templates[apply].map(x => ({ ...x, id: newId(), done: false }));
-    $("menu").close();
-    render();
-    toast(`「${apply}」で置き換えました`);
-  } else if (tdel) {
+  const { wd, name } = e.target.dataset;
+  if (apply) { $("menu").close(); applyTpl(apply); }
+  else if (tdel) {
     delete templates[tdel];
-    saveTpl(); drawTpl();
+    for (const w of Object.keys(tplDays)) if (tplDays[w] === tdel) delete tplDays[w];
+    saveTpl(); put(TDAY_KEY, tplDays); drawTpl();
+  } else if (wd) {
+    if (tplDays[wd] === name) delete tplDays[wd]; else tplDays[wd] = name;
+    put(TDAY_KEY, tplDays); drawTpl();
   }
 });
 
@@ -555,7 +624,7 @@ function clean(a) {
 }
 $("bkCopy").addEventListener("click", () => {
   save();
-  const txt = JSON.stringify({ days, templates });
+  const txt = JSON.stringify({ days, templates, notes, todos, tplDays });
   navigator.clipboard.writeText(txt)
     .then(() => menuMsg("コピーしました。メモなどに貼り付けて保存してください"))
     .catch(() => { $("bkText").value = txt; $("bkText").select(); menuMsg("自動でコピーできませんでした。下の欄の文字を全部選んでコピーしてください"); });
@@ -567,6 +636,10 @@ $("bkLoad").addEventListener("click", () => {
   let n = 0;
   for (const k of Object.keys(d.days)) if (/^\d{4}-\d{2}-\d{2}$/.test(k)) { const a = clean(d.days[k]); if (a.length) { days[k] = a; n++; } }
   for (const t of Object.keys(d.templates || {})) { const a = clean(d.templates[t]); if (a.length) templates[t] = a.map(({ title, start, end, color }) => ({ title, start, end, color })); }
+  for (const k of Object.keys(d.notes || {})) if (/^\d{4}-\d{2}-\d{2}$/.test(k) && typeof d.notes[k] === "string") notes[k] = d.notes[k].slice(0, 5000);
+  if (Array.isArray(d.todos)) for (const t of d.todos) if (t && typeof t.title === "string" && !todos.some(x => x.title === t.title)) todos.push({ id: newId(), title: t.title.slice(0, 100) });
+  for (const w of Object.keys(d.tplDays || {})) if (/^[0-6]$/.test(w) && templates[d.tplDays[w]]) tplDays[w] = d.tplDays[w];
+  pruneNotes(); put(TODO_KEY, todos); put(TDAY_KEY, tplDays);
   try { localStorage.setItem(KEY, JSON.stringify(days)); } catch {}
   saveTpl();
   days = load(); // 7日より古い日はここで消える
@@ -574,6 +647,114 @@ $("bkLoad").addEventListener("click", () => {
   drawTpl(); show(cur);
   menuMsg(`読み込みました（${n}日分）`);
 });
+
+// ===== やること（時間未定） =====
+// 開始 s から len 分あいている最初の時刻を探す（見つからなければ null）
+function firstGap(s, len) {
+  for (const it of items) {
+    if (it.end <= s) continue;
+    if (it.start >= s + len) break;
+    s = it.end;
+  }
+  return s + len <= 1440 ? s : null;
+}
+function drawTodo() {
+  $("todoCount").textContent = todos.length ? todos.length + "件" : "";
+  $("todoList").innerHTML = todos.map(t => `<li><span class="n">${esc(t.title)}</span>
+    <button data-plan="${t.id}">時間を決める</button>
+    <button data-tdone="${t.id}" aria-label="完了">✓</button></li>`).join("");
+}
+$("todoForm").addEventListener("submit", e => {
+  e.preventDefault();
+  const t = $("todoIn").value.trim();
+  if (!t) return;
+  todos.push({ id: newId(), title: t });
+  put(TODO_KEY, todos);
+  $("todoIn").value = "";
+  drawTodo();
+});
+$("todoList").addEventListener("click", e => {
+  const { plan, tdone } = e.target.dataset;
+  if (tdone) {
+    const t = todos.find(x => x.id === Number(tdone));
+    todos = todos.filter(x => x !== t); put(TODO_KEY, todos); drawTodo();
+    toast(`「${t.title}」を完了にしました`, false);
+  } else if (plan) {
+    const t = todos.find(x => x.id === Number(plan));
+    const base = cur === today ? Math.ceil(nowMin() / 5) * 5 : 540;
+    const len = H[t.title] ? H[t.title].len : 30;
+    const s = firstGap(base, len) ?? firstGap(0, 5) ?? 0;
+    openSheet(null, s);
+    planTodo = t.id;
+    $("title").value = t.title;
+    $("title").dispatchEvent(new Event("input")); // 名前の候補から色と長さを入れる
+  }
+});
+
+// ===== この日のメモ =====
+function drawNote() {
+  if (document.activeElement !== $("note")) $("note").value = notes[cur] || "";
+  $("noteState").textContent = "";
+}
+$("note").addEventListener("input", () => {
+  const v = $("note").value;
+  if (v.trim()) notes[cur] = v; else delete notes[cur];
+  put(NOTE_KEY, notes);
+  $("noteState").textContent = "保存しました";
+});
+
+// ===== 集中タイマー =====
+// 終わる時刻（ミリ秒）を覚えておき、表示は「終わる時刻 − 今」で毎回計算する
+// （画面を閉じていても時間がずれない）
+let tmLen = 25 * 60000, tmEnd = null, tmRest = null, tmLoop = null, ac = null;
+function fmt(ms) { const t = Math.ceil(ms / 1000); return Math.floor(t / 60) + ":" + pad(t % 60); }
+function tmPresets() {
+  const n = nowMin(), c = cur === today && items.find(it => it.start <= n && n < it.end);
+  const list = [[5, "5分"], [15, "15分"], [25, "25分"], [50, "50分"]];
+  if (c) list.unshift([c.end - n, `「${c.title}」の終わりまで`]);
+  $("tmPre").innerHTML = list.map(([m, l]) => `<button type="button" data-tm="${m}" aria-pressed="${m * 60000 === tmLen}">${esc(l)}</button>`).join("");
+}
+function tmTick() {
+  const left = tmEnd ? tmEnd - Date.now() : tmRest ?? tmLen;
+  $("tmLeft").textContent = fmt(Math.max(left, 0));
+  $("tmLeft").classList.toggle("end", left <= 0);
+  $("tmGo").textContent = tmEnd ? "一時停止" : tmRest ? "再開" : "スタート";
+  $("tmInfo").textContent = tmEnd ? "集中しています…" : left <= 0 ? "時間です！" : "";
+  const b = $("tmBadge");
+  if (b) { b.hidden = !tmEnd; b.textContent = fmt(Math.max(left, 0)); }
+  if (tmEnd && left <= 0) {
+    tmEnd = null; tmRest = 0;
+    clearInterval(tmLoop);
+    beep(); navigator.vibrate?.([300, 150, 300]);
+    tmTick();
+  }
+}
+function beep() {
+  try {
+    for (let i = 0; i < 3; i++) {
+      const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + i * 0.4;
+      o.frequency.value = 880; o.connect(g); g.connect(ac.destination);
+      g.gain.setValueAtTime(0.3, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.3);
+      o.start(t); o.stop(t + 0.3);
+    }
+  } catch {}
+}
+function openTimer() { tmPresets(); tmTick(); $("timer").showModal(); }
+$("tmPre").addEventListener("click", e => {
+  const m = Number(e.target.dataset.tm);
+  if (!m) return;
+  tmLen = m * 60000; tmEnd = null; tmRest = null; clearInterval(tmLoop);
+  tmPresets(); tmTick();
+});
+$("tmGo").addEventListener("click", () => {
+  // 音はユーザーが押したときでないと準備できない（iPhone の制限）
+  try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); } catch {}
+  if (tmEnd) { tmRest = tmEnd - Date.now(); tmEnd = null; clearInterval(tmLoop); }
+  else { tmEnd = Date.now() + (tmRest || tmLen); tmRest = null; clearInterval(tmLoop); tmLoop = setInterval(tmTick, 250); }
+  tmTick();
+});
+$("tmReset").addEventListener("click", () => { tmEnd = null; tmRest = null; clearInterval(tmLoop); tmTick(); });
+$("tmClose").addEventListener("click", () => $("timer").close());
 
 // ===== 日付の切り替え =====
 $("prev").addEventListener("click", () => show(shift(cur, -1)));
@@ -585,11 +766,16 @@ $("fab").addEventListener("click", () => openSheet(null));
 // 30秒ごとに「今」を更新。日付が変わっていたら今日に合わせる
 setInterval(() => {
   const t = dateKey(new Date());
-  if (t !== today) { const wasToday = cur === today; today = t; days = load(); if (wasToday) cur = today; show(cur); }
+  if (t !== today) { const wasToday = cur === today; today = t; days = load(); pruneNotes(); if (wasToday) cur = today; show(cur); }
   else refresh();
 }, 30000);
 
 show(today);
+if (!items.length && tplFor(today) && get(AUTO_KEY, "") !== today) {
+  put(AUTO_KEY, today);
+  applyTpl(tplFor(today));
+  toast(`${WEEK[dow(today)]}曜日なので「${tplFor(today)}」を入れました`);
+}
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 }
 </script>

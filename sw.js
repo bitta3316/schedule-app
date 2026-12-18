@@ -1,5 +1,5 @@
 // サービスワーカー：まずネットから最新を取り、つながらないときだけ保存済みのファイルを使う
-const CACHE = "schedule-v4";
+const CACHE = "schedule-v5";
 const FILES = ["./", "./index.html", "./manifest.json", "./icon-192.png", "./icon-512.png", "./icon-180.png"];
 self.addEventListener("install", e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); });
 self.addEventListener("activate", e => e.waitUntil(
