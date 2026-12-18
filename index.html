@@ -78,6 +78,7 @@
     <h2><span>カテゴリ別（今週の完了した時間）</span><span class="sub" id="weekRange"></span></h2>
     <ul class="cats" id="catStats"></ul>
     <div class="sub" style="margin-top:6px">カテゴリ名と週の目標は ☰ メニューで変えられます。目標を達成すると +100 XP。</div>
+    <button id="reportBtn" style="width:100%;margin-top:10px">先週のまとめを見る</button>
   </section>
   <section data-tab="grow">
     <h2><span>達成カレンダー</span><span class="sub" id="calSpan"></span></h2>
@@ -187,6 +188,14 @@
     <div class="sub">XP のもらい方：予定を完了すると、長さ5分につき1 XP。習慣のチェックは +3 XP、今日のミッションはそれぞれ書かれた XP。時間内（終了から10分以内）に完了すると1.5倍。1日の予定を全部完了すると +50 XP。やることの完了は +5 XP、集中タイマーをやり切ると +10 XP。</div>
     <div class="badges" id="badgeList"></div>
     <div class="acts"><button type="button" class="save" id="badgeClose">閉じる</button></div>
+  </form>
+</dialog>
+
+<dialog id="report">
+  <form>
+    <h3 tabindex="-1" autofocus id="repTitle">先週のまとめ</h3>
+    <div id="repBody"></div>
+    <div class="acts"><button type="button" class="save" id="repClose">閉じる</button></div>
   </form>
 </dialog>
 

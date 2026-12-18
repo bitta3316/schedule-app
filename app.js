@@ -200,7 +200,10 @@ setTimeout(() => { for (const k of Object.keys(days)) archiveDay(k); drawCal(); 
 function archiveDay(k) {
   if (k > today) return;
   const a = days[k] || [], xp = game.daily[k] || 0;
-  if (a.length || xp) archive[k] = [a.filter(x => x.done).length, a.length, xp];
+  // [完了数, 予定数, XP, カテゴリごとの完了した分数（8個）]
+  const cm = Array(8).fill(0);
+  for (const it of a) if (it.done) cm[catOf(it)] += it.end - it.start;
+  if (a.length || xp) archive[k] = [a.filter(x => x.done).length, a.length, xp, cm];
   else if (k >= shift(today, -(KEEP_DAYS - 1))) delete archive[k]; // 7日以内で空になった日は消す
   const limit = shift(today, -400);
   for (const d of Object.keys(archive)) if (d < limit) delete archive[d];
@@ -245,8 +248,19 @@ function drawNow() {
   html += nx ? `<div class="sub" style="margin-top:8px">次：<b style="font-size:15px;color:var(--ink)">${esc(nx.title)}</b> ${toHHMM(nx.start)}〜（あと ${dur(nx.start - n)}）</div>`
              : `<div class="sub" style="margin-top:8px">このあとの予定はありません</div>`;
   html += `<div class="nowacts"><button id="tmOpen">⏱ 集中タイマー <span id="tmBadge" hidden></span></button></div>`;
+  // 今日の予定が全部終わったら、1日のまとめを出す
+  if (items.length && !c && !nx) {
+    const done = items.filter(x => x.done).length, got = (game.missions[today] || []).length;
+    html += `<div class="sum"><b>今日のおつかれさま</b>
+      <div class="big3"><div><b>${done}/${items.length}</b><span class="sub">完了</span></div>
+        <div><b>+${game.daily[today] || 0}</b><span class="sub">XP</span></div>
+        <div><b>${got}/3</b><span class="sub">ミッション</span></div></div>
+      ${moods[today] ? "" : `<div class="sub">下の「この日の満足度」も付けておきましょう（+5 XP）</div>`}
+      <div class="nowacts"><button id="toTomorrow" style="flex:1">明日の予定を立てる ▶</button></div></div>`;
+  }
   box.innerHTML = html;
   $("tmOpen").onclick = openTimer;
+  if ($("toTomorrow")) $("toTomorrow").onclick = () => { show(shift(today, 1)); scrollTo(0, 0); };
   tmTick();
 }
 
@@ -620,7 +634,8 @@ $("bkLoad").addEventListener("click", () => {
   saveHabits();
   for (const k of Object.keys(d.archive || {})) {
     const r = d.archive[k];
-    if (/^\d{4}-\d{2}-\d{2}$/.test(k) && Array.isArray(r) && r.length === 3 && r.every(Number.isInteger) && !archive[k]) archive[k] = r;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(k) && Array.isArray(r) && r.length >= 3 && r.slice(0, 3).every(Number.isInteger) && !archive[k])
+      archive[k] = r.slice(0, 3).concat(Array.isArray(r[3]) && r[3].length === 8 && r[3].every(Number.isInteger) ? [r[3]] : []);
   }
   put(ARC_KEY, archive);
   for (const k of Object.keys(d.moods || {})) if (/^\d{4}-\d{2}-\d{2}$/.test(k) && [1, 2, 3, 4, 5].includes(d.moods[k])) moods[k] = d.moods[k];
@@ -1035,6 +1050,50 @@ $("catEdit").addEventListener("change", e => {
   put(SET_KEY, settings); drawColors(); refresh();
 });
 
+// ===== 先週のまとめ =====
+function weekSum(ws) {
+  const s = { done: 0, total: 0, xp: 0, days: 0, cm: Array(8).fill(0), best: null, moods: [] };
+  for (let i = 0; i < 7; i++) {
+    const k = shift(ws, i), r = archive[k];
+    if (moods[k]) s.moods.push(moods[k]);
+    if (!r) continue;
+    s.done += r[0]; s.total += r[1]; s.xp += r[2];
+    if (r[1]) s.days++;
+    if (r[3]) r[3].forEach((m, j) => s.cm[j] += m);
+    const score = r[1] ? r[0] / r[1] * 1000 + r[2] : -1; // 達成率が高い日、同じなら XP が多い日
+    if (r[1] && (!s.best || score > s.best[1])) s.best = [k, score, r[0], r[1]];
+  }
+  return s;
+}
+function diff(a, b, unit = "") {
+  if (!b) return "";
+  const d = a - b;
+  return d ? `<span class="${d > 0 ? "up" : "down"}">先々週より ${d > 0 ? "+" : "−"}${Math.abs(d)}${unit}</span>` : `<span class="sub" style="font-size:12px">先々週と同じ</span>`;
+}
+function openReport() {
+  const ws = shift(weekStart(), -7), s = weekSum(ws), p = weekSum(shift(ws, -7));
+  $("repTitle").textContent = `先週のまとめ（${dayLabel(ws)}〜${dayLabel(shift(ws, 6))}）`;
+  if (!s.total && !s.xp) {
+    $("repBody").innerHTML = `<p class="sub">先週の記録はまだありません。今週の分は、来週ここで見られます。</p>`;
+  } else {
+    const rate = s.total ? Math.round(s.done / s.total * 100) : 0, pr = p.total ? Math.round(p.done / p.total * 100) : 0;
+    const max = Math.max(60, ...s.cm);
+    const cats = settings.cats.map((n, i) => s.cm[i] ? `<li><span>${esc(n)}</span>
+      <div class="meter"><i style="width:${s.cm[i] / max * 100}%;background:${PALETTE[i]}"></i></div><span class="r">${dur(s.cm[i])}</span></li>` : "").join("");
+    const mood = s.moods.length ? (s.moods.reduce((a, b) => a + b, 0) / s.moods.length).toFixed(1) : "—";
+    $("repBody").innerHTML = `<div class="big3">
+        <div><b>${s.done}</b><span class="sub">完了した予定</span>${diff(s.done, p.done, "件")}</div>
+        <div><b>${rate}%</b><span class="sub">達成率</span>${diff(rate, pr, "%")}</div>
+        <div><b>+${s.xp}</b><span class="sub">XP</span>${diff(s.xp, p.xp)}</div></div>
+      <div class="sub">記録した日 ${s.days}日・平均満足度 ${mood}</div>
+      ${s.best ? `<p style="margin:8px 0">いちばん良かった日：<b>${dayLabel(s.best[0])}</b>（${s.best[2]}/${s.best[3]} 完了）</p>` : ""}
+      ${cats ? `<div class="sub" style="font-weight:600">カテゴリ別の時間</div><ul class="cats">${cats}</ul>` : ""}`;
+  }
+  $("report").showModal();
+}
+$("reportBtn").addEventListener("click", openReport);
+$("repClose").addEventListener("click", () => $("report").close());
+
 // ===== 今日の満足度 =====
 const MOOD_LABELS = ["1 残念", "2", "3 ふつう", "4", "5 最高"];
 function drawMood() {
@@ -1102,6 +1161,11 @@ setInterval(() => {
 }, 15000);
 
 show(today);
+if (get("schedule-report", "") !== weekStart()) {
+  put("schedule-report", weekStart());
+  const s = weekSum(shift(weekStart(), -7));
+  if (s.total || s.xp) setTimeout(openReport, 600);
+}
 if (!items.length && tplFor(today) && get(AUTO_KEY, "") !== today) {
   put(AUTO_KEY, today);
   applyTpl(tplFor(today));

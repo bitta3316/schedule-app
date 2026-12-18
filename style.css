@@ -49,6 +49,13 @@ main[data-tab=grow] section:not([data-tab~=grow]) { display: none; }
 .mood { display: flex; gap: 6px; }
 .mood button { flex: 1; font-size: 14px; padding: 0 4px; }
 .mood button[aria-pressed=true] { background: var(--pri); color: #fff; font-weight: 700; }
+.sum { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+.big3 { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 8px; text-align: center; margin: 8px 0; }
+.big3 b { display: block; font-size: 22px; }
+.big3 span { display: block; }
+h3[tabindex]:focus { outline: none; }
+.big3 .up { color: #2b9a66; font-size: 12px; }
+.big3 .down { color: var(--red); font-size: 12px; }
 .help { margin: 0; padding-left: 1.2em; font-size: 14px; }
 .help li { display: list-item; border: 0; padding: 2px 0; }
 section { background: var(--card); border-radius: 16px; padding: 14px; margin-bottom: 12px; }
