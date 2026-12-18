@@ -112,7 +112,8 @@
   /* ===== お知らせ（削除の取り消し） ===== */
   #toast { max-width: calc(100% - 24px); position: fixed; left: 50%; bottom: calc(96px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: #222; color: #fff; border-radius: 12px; padding: 6px 6px 6px 16px; display: flex; gap: 12px; align-items: center; box-shadow: 0 4px 12px rgba(0,0,0,.3); }
   #toast[hidden] { display: none; }
-  #toast button { background: none; color: #8ab4ff; font-weight: 700; }
+  #toast { width: max-content; }
+  #toast button { white-space: nowrap; flex: none; background: none; color: #8ab4ff; font-weight: 700; }
   @media (prefers-reduced-motion: reduce) { li.flash { animation: none; } }
 </style>
 </head>
@@ -183,12 +184,14 @@
 <dialog id="menu">
   <form id="menuForm">
     <h3 tabindex="-1" autofocus>テンプレート</h3>
-    <div class="sub">決まった1日の流れを保存して、別の日にまとめて入れられます。曜日を選んでおくと、その曜日に予定が空のままアプリを開いたとき自動で入ります。</div>
+    <div class="sub">決まった1日の流れを保存して、別の日にまとめて入れられます。曜日を選んでおくと、その曜日に予定が空のままアプリを開いたとき自動で入ります。<br>直したいときは、「この日に入れる」→ 予定を直す → 同じ名前で「表示中の日を保存」で上書きできます。</div>
     <div class="times" style="grid-template-columns:minmax(0,1fr) auto">
       <input type="text" id="tplName" placeholder="名前（例：平日）">
       <button type="button" id="tplSave">表示中の日を保存</button>
     </div>
     <ul id="tplList" class="tpl"></ul>
+    <div class="sub">見本から追加（追加したあと、自由に直せます）</div>
+    <div class="chips" id="presets"></div>
     <h3>バックアップ</h3>
     <div class="sub">データはこのスマホの中だけにあります。機種変更の前にコピーして、メモなどに保存してください。</div>
     <button type="button" id="bkCopy">データをコピー</button>
@@ -569,6 +572,42 @@ $("chart").addEventListener("click", e => {
 $("week").addEventListener("click", e => {
   const k = e.target.dataset.day;
   if (k) { show(k); scrollTo({ top: 0, behavior: "smooth" }); }
+});
+
+// ===== テンプレートの見本 =====
+// [開始, 終了, 名前, 色の番号（PALETTE の何番目か）]
+const PRESETS = {
+  "平日（学校）": [
+    ["06:30", "07:00", "起床・身支度", 7], ["07:00", "07:30", "朝食", 2], ["07:30", "08:15", "登校", 7],
+    ["08:30", "15:30", "授業", 0], ["15:30", "17:30", "部活", 3], ["17:30", "18:15", "帰宅", 7],
+    ["18:30", "19:15", "夕食", 2], ["19:30", "21:00", "宿題・勉強", 4], ["21:00", "21:30", "入浴", 5],
+    ["21:30", "22:30", "自由時間", 6], ["23:00", "24:00", "睡眠", 7]],
+  "休日": [
+    ["08:00", "08:30", "起床・身支度", 7], ["08:30", "09:00", "朝食", 2], ["09:00", "11:00", "勉強", 4],
+    ["11:00", "12:00", "家事・片付け", 7], ["12:00", "13:00", "昼食", 2], ["13:00", "17:00", "外出・趣味", 6],
+    ["18:30", "19:30", "夕食", 2], ["19:30", "20:00", "入浴", 5], ["20:00", "22:00", "自由時間", 6],
+    ["22:00", "22:30", "明日の準備", 3], ["23:00", "24:00", "睡眠", 7]],
+  "テスト期間": [
+    ["06:30", "07:00", "起床・朝の暗記", 4], ["07:00", "07:30", "朝食", 2], ["08:30", "15:30", "学校", 0],
+    ["16:00", "17:30", "勉強（苦手科目）", 1], ["17:30", "17:45", "休憩", 7], ["17:45", "18:45", "勉強（暗記）", 4],
+    ["19:00", "19:45", "夕食", 2], ["20:00", "21:30", "勉強（問題演習）", 1], ["21:30", "22:00", "入浴", 5],
+    ["22:00", "22:30", "見直し・明日の準備", 3], ["23:00", "24:00", "睡眠", 7]],
+  "在宅で作業する日": [
+    ["07:30", "08:00", "起床・身支度", 7], ["08:00", "08:30", "朝食", 2], ["09:00", "10:30", "集中作業", 0],
+    ["10:30", "10:45", "休憩", 7], ["10:45", "12:00", "作業", 0], ["12:00", "13:00", "昼食", 2],
+    ["13:00", "15:00", "作業", 0], ["15:00", "15:15", "休憩", 7], ["15:15", "17:00", "作業・まとめ", 0],
+    ["17:00", "18:00", "運動・散歩", 3], ["19:00", "20:00", "夕食", 2], ["20:00", "22:00", "自由時間", 6],
+    ["23:00", "24:00", "睡眠", 7]],
+};
+$("presets").innerHTML = Object.keys(PRESETS).map(n => `<button type="button" data-preset="${esc(n)}">＋ ${esc(n)}</button>`).join("");
+$("presets").addEventListener("click", e => {
+  const n = e.target.dataset.preset;
+  if (!n) return;
+  if (templates[n]) return menuMsg(`「${n}」はもうあります`);
+  // "24:00" は toMin で 1440 になる
+  templates[n] = PRESETS[n].map(([a, b, title, c]) => ({ title, start: toMin(a), end: toMin(b), color: PALETTE[c] }));
+  saveTpl(); drawTpl();
+  menuMsg(`「${n}」を追加しました。「この日に入れる」で使えます`);
 });
 
 // ===== メニュー（テンプレート・バックアップ） =====
