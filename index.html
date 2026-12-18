@@ -44,7 +44,7 @@
     <h2><span>チェックリスト</span><span id="progress"></span></h2>
     <div class="meter"><i id="progBar"></i></div>
     <ul id="list"></ul>
-    <div class="acts" style="margin-top:8px"><button id="bulkBtn" style="flex:1">まとめて入力</button><button id="shareBtn" style="flex:1">送る・コピー</button></div>
+    <div class="acts" style="margin-top:8px"><button id="bulkBtn" style="flex:1">まとめて入力</button><button id="shareBtn" style="flex:1">送る</button><button id="icsBtn" style="flex:1">カレンダーへ</button></div>
   </section>
   <section data-tab="habit">
     <h2><span>毎日の習慣</span><span id="habitCount"></span></h2>
@@ -157,6 +157,8 @@
     <div class="sub">アプリを開いている間、予定の開始時刻になると知らせます。通知を許可すると、画面を見ていなくても通知が出ます（iPhone はホーム画面に追加したアプリのみ。アプリを完全に閉じていると届きません）。</div>
     <div class="toggle"><span>開始時刻のお知らせ</span><button type="button" id="setAlert"></button></div>
     <div class="toggle"><span>音</span><button type="button" id="setSound"></button></div>
+    <div class="toggle"><span>知らせるタイミング</span><div class="chips" id="setPre"></div></div>
+    <div class="sub">アプリを閉じていても通知がほしいときは、予定タブの「カレンダーへ」でスマホのカレンダーに取り込むと、カレンダーアプリが同じタイミングで通知します。</div>
     <button type="button" id="notifyBtn">通知を許可する</button>
     <h3>バックアップ</h3>
     <div class="sub">データはこのスマホの中だけにあります。機種変更の前にコピーして、メモなどに保存してください。</div>

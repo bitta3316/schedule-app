@@ -154,7 +154,7 @@ function drawMissions() {
 // テーマ色：[名前, 解放されるレベル, 色]
 const THEMES = [["青", 1, "#2f6fec"], ["緑", 3, "#2b9a66"], ["オレンジ", 5, "#e8590c"], ["紫", 8, "#7048e8"], ["ピンク", 12, "#d6336c"], ["黒", 16, "#212529"]];
 const SET_KEY = "schedule-settings";
-let settings = Object.assign({ alerts: true, sound: true, theme: "#2f6fec",
+let settings = Object.assign({ alerts: true, sound: true, theme: "#2f6fec", pre: 0,
   cats: ["勉強", "大事なこと", "食事", "運動", "趣味", "身の回り", "遊び", "その他"], // PALETTE と同じ順番
   goals: [0, 0, 0, 0, 0, 0, 0, 0] // 週の目標（時間）
 }, get(SET_KEY, {}));
@@ -477,7 +477,12 @@ $("form").addEventListener("submit", e => {
   const hit = items.find(it => it.id !== editId && s < it.end && it.start < en);
   if (hit) { $("msg").textContent = `「${hit.title}」（${toHHMM(hit.start)}〜${toHHMM(hit.end)}）と重なっています`; return; }
   const note = $("itemNote").value.trim().slice(0, 200);
-  if (editId) Object.assign(items.find(it => it.id === editId), { title, start: s, end: en, color, note });
+  const ed = editId && items.find(it => it.id === editId);
+  if (ed && ed.done && ed.xp) { // 完了済みなら、新しい長さで XP を計算し直して差を反映
+    const x = Math.round(Math.max(1, Math.round((en - s) / 5)) * (ed.ontime ? 1.5 : 1));
+    if (x !== ed.xp) { gain(x - ed.xp); ed.xp = x; }
+  }
+  if (ed) Object.assign(ed, { title, start: s, end: en, color, note });
   else items.push({ id: newId(), title, start: s, end: en, color, note, done: false });
   if (!editId && planTodo) { todos = todos.filter(t => t.id !== planTodo); put(TODO_KEY, todos); }
   $("dlg").close();
@@ -529,7 +534,7 @@ $("list").addEventListener("click", e => {
   else if (t.dataset.tpl) applyTpl(t.dataset.tpl);
   else if (t.dataset.copy !== undefined) {
     snap();
-    items = days[shift(cur, -1)].map(it => ({ ...it, id: newId(), done: false }));
+    items = days[shift(cur, -1)].map(({ title, start, end, color, note }) => ({ id: newId(), title, start, end, color, note, done: false }));
     render();
   }
 });
@@ -1018,6 +1023,39 @@ $("shareBtn").addEventListener("click", () => {
   else navigator.clipboard.writeText(text).then(() => toast("コピーしました", false)).catch(() => toast("コピーできませんでした", false));
 });
 
+// ===== カレンダーへ書き出し（.ics ファイル） =====
+// iCalendar という決まった形式の文字列を作る。1行ずつ "\r\n" で区切るのが決まり
+function icsText(s) { return String(s).replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\n/g, "\\n"); }
+function icsTime(key, min) {
+  const k = min >= 1440 ? shift(key, 1) : key, m = min % 1440;
+  return k.replace(/-/g, "") + "T" + pad(Math.floor(m / 60)) + pad(m % 60) + "00";
+}
+function makeIcs() {
+  const d = new Date(), stamp = d.getUTCFullYear() + pad(d.getUTCMonth() + 1) + pad(d.getUTCDate()) + "T" + pad(d.getUTCHours()) + pad(d.getUTCMinutes()) + "00Z";
+  const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//schedule-app//JP", "CALSCALE:GREGORIAN"];
+  for (const it of items) {
+    lines.push("BEGIN:VEVENT", `UID:${cur}-${it.id}@schedule-app`, `DTSTAMP:${stamp}`,
+      `DTSTART:${icsTime(cur, it.start)}`, `DTEND:${icsTime(cur, it.end)}`, `SUMMARY:${icsText(it.title)}`);
+    if (it.note) lines.push(`DESCRIPTION:${icsText(it.note)}`);
+    lines.push("BEGIN:VALARM", "ACTION:DISPLAY", `DESCRIPTION:${icsText(it.title)}`, `TRIGGER:-PT${settings.pre}M`, "END:VALARM", "END:VEVENT");
+  }
+  lines.push("END:VCALENDAR");
+  return lines.join("\r\n");
+}
+$("icsBtn").addEventListener("click", () => {
+  if (!items.length) return toast("この日には予定がありません", false);
+  const file = new File([makeIcs()], `schedule-${cur}.ics`, { type: "text/calendar" });
+  // スマホなら共有メニューからカレンダーへ。できなければファイルとして保存
+  if (navigator.canShare && navigator.canShare({ files: [file] })) navigator.share({ files: [file] }).catch(() => {});
+  else {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(file); a.download = file.name;
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    toast("ファイルを保存しました。開くとカレンダーに追加できます", false);
+  }
+});
+
 // ===== スワイプで日付を切り替え =====
 let sx = null, sy = 0;
 document.querySelector("main").addEventListener("touchstart", e => {
@@ -1037,8 +1075,9 @@ function checkAlerts() {
   const n = nowMin();
   if (n < lastAlert) lastAlert = -1; // 日付が変わった
   if (settings.alerts) for (const it of days[today] || []) {
-    if (!it.done && it.start > lastAlert && it.start <= n) {
-      const text = `「${it.title}」の時間です（${toHHMM(it.start)}〜${toHHMM(it.end)}）`;
+    const at = it.start - settings.pre; // 知らせる時刻
+    if (!it.done && at > lastAlert && at <= n) {
+      const text = (settings.pre ? `あと${settings.pre}分で「${it.title}」` : `「${it.title}」の時間です`) + `（${toHHMM(it.start)}〜${toHHMM(it.end)}）`;
       toast(text, false);
       if (settings.sound) beep();
       navigator.vibrate?.(200);
@@ -1064,10 +1103,16 @@ function drawSettings() {
   $("setAlert").setAttribute("aria-pressed", settings.alerts);
   $("setSound").textContent = settings.sound ? "オン" : "オフ";
   $("setSound").setAttribute("aria-pressed", settings.sound);
+  $("setPre").innerHTML = [0, 5, 10].map(m => `<button type="button" data-pre="${m}" aria-pressed="${settings.pre === m}">${m ? m + "分前" : "ちょうど"}</button>`).join("");
   const p = window.Notification ? Notification.permission : "none";
   $("notifyBtn").hidden = p !== "default";
 }
 $("setAlert").addEventListener("click", () => { settings.alerts = !settings.alerts; put(SET_KEY, settings); drawSettings(); });
+$("setPre").addEventListener("click", e => {
+  const m = e.target.dataset.pre;
+  if (m === undefined) return;
+  settings.pre = Number(m); put(SET_KEY, settings); drawSettings();
+});
 $("setSound").addEventListener("click", () => { settings.sound = !settings.sound; put(SET_KEY, settings); drawSettings(); });
 $("notifyBtn").addEventListener("click", () => {
   Notification.requestPermission().then(p => { menuMsg(p === "granted" ? "通知を許可しました" : "通知は許可されませんでした"); drawSettings(); });
@@ -1223,6 +1268,9 @@ $("cal").addEventListener("click", e => {
   const r = archive[k];
   $("calInfo").textContent = (r ? `${dayLabel(k)}：${r[0]}/${r[1]} 完了・+${r[2]} XP` : `${dayLabel(k)}：記録なし`) + (moods[k] ? `・満足度 ${moods[k]}` : "");
 });
+
+// どのフォームも、送信でページを読み込み直さない（Enter キー対策）
+document.addEventListener("submit", e => e.preventDefault());
 
 // ===== 日付の切り替え =====
 $("prev").addEventListener("click", () => show(shift(cur, -1)));
