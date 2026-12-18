@@ -22,9 +22,9 @@
   <button id="menuBtn" aria-label="メニュー">☰</button>
 </header>
 
-<main>
-  <section id="nowBox" class="now"></section>
-  <section id="game">
+<main data-tab="plan">
+  <section data-tab="plan" id="nowBox" class="now"></section>
+  <section data-tab="grow" id="game">
     <div class="gwrap">
       <svg id="tree" viewBox="0 0 120 105" role="img" aria-label="育つ木"></svg>
       <div>
@@ -37,16 +37,16 @@
     <ul id="missions" class="mis"></ul>
     <div class="grow" style="margin-top:6px"><span class="sub" id="xpText"></span><button id="badgeBtn" style="font-size:14px;white-space:nowrap;flex:none"></button></div>
   </section>
-  <section>
+  <section data-tab="plan">
     <svg id="chart" viewBox="-14 -14 228 228" role="img" aria-label="1日の予定の円グラフ"></svg>
   </section>
-  <section>
+  <section data-tab="plan">
     <h2><span>チェックリスト</span><span id="progress"></span></h2>
     <div class="meter"><i id="progBar"></i></div>
     <ul id="list"></ul>
     <div class="acts" style="margin-top:8px"><button id="shareBtn" style="flex:1">この日の予定を送る・コピー</button></div>
   </section>
-  <section>
+  <section data-tab="habit">
     <h2><span>毎日の習慣</span><span id="habitCount"></span></h2>
     <ul id="habitList" class="habit"></ul>
     <form id="habitForm" class="times" style="grid-template-columns:minmax(0,1fr) auto;margin-top:8px">
@@ -54,7 +54,7 @@
       <button type="submit">追加</button>
     </form>
   </section>
-  <section>
+  <section data-tab="habit">
     <h2><span>やること（時間未定）</span><span id="todoCount"></span></h2>
     <form id="todoForm" class="times" style="grid-template-columns:minmax(0,1fr) auto">
       <input type="text" id="todoIn" placeholder="例：図書館に本を返す" autocomplete="off">
@@ -62,19 +62,38 @@
     </form>
     <ul id="todoList" class="todo"></ul>
   </section>
-  <section>
+  <section data-tab="plan">
     <h2><span>この日のメモ</span><span id="noteState"></span></h2>
     <textarea id="note" placeholder="持ち物、気づいたことなど"></textarea>
   </section>
-  <section>
+  <section data-tab="grow">
     <h2><span>この1週間</span><span id="weekSum"></span></h2>
     <ul class="week" id="week"></ul>
     <h2 style="margin-top:14px"><span>時間を使った予定 TOP5（1週間）</span></h2>
     <ul class="week" id="top"></ul>
   </section>
+  <section data-tab="grow">
+    <h2><span>達成カレンダー</span><span class="sub" id="calSpan"></span></h2>
+    <div class="cal" id="cal"></div>
+    <div class="sub" id="calInfo" style="min-height:1.5em;margin-top:6px">マスをタップすると、その日の記録が見られます</div>
+    <div class="stats3">
+      <div><b id="stDays"></b><span class="sub">記録した日</span></div>
+      <div><b id="stRate"></b><span class="sub">平均達成率</span></div>
+      <div><b id="stBest"></b><span class="sub">最長連続</span></div>
+    </div>
+  </section>
 </main>
 
 <button id="fab" aria-label="予定を追加">＋</button>
+
+<nav class="tabs" id="tabs" role="tablist">
+  <button role="tab" data-t="plan" aria-selected="true">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>予定</button>
+  <button role="tab" data-t="habit" aria-selected="false">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h10"/><path d="M17 17l2 2 3-4"/></svg>習慣・ToDo<span class="dot" id="habitDot"></span></button>
+  <button role="tab" data-t="grow" aria-selected="false">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21V11"/><circle cx="12" cy="8" r="5"/><path d="M7 21h10"/></svg>成長</button>
+</nav>
 
 <dialog id="dlg">
   <form id="form">
@@ -89,7 +108,7 @@
     <input type="text" id="itemNote" placeholder="メモ（任意）例：教科書 p.30〜" autocomplete="off">
     <div class="chips" id="lens"></div>
     <div class="colors" id="colors"></div>
-    <div id="shiftBox"><div class="sub">遅れたとき：この予定から後ろを全部ずらす</div><div class="chips" id="shifts"></div></div>
+    <div id="shiftBox"><div class="sub">この予定から後ろを全部ずらす（早く終わったら −、遅れたら ＋）</div><div class="chips" id="shifts"></div></div>
     <p id="msg"></p>
     <div class="acts">
       <button type="button" class="del" id="del">削除</button>
@@ -101,7 +120,15 @@
 
 <dialog id="menu">
   <form id="menuForm">
-    <h3 tabindex="-1" autofocus>テンプレート</h3>
+    <h3 tabindex="-1" autofocus>使い方</h3>
+    <ul class="help">
+      <li>＋ で予定を追加、予定をタップで編集・削除・前後にずらす</li>
+      <li>「空き ○分 ＋」をタップすると、その空き時間に予定を入れられる</li>
+      <li>予定タブで画面を左右になぞると、前の日・次の日に移動</li>
+      <li>予定を完了すると XP がたまり、レベル・木・テーマ色が育つ</li>
+      <li>予定は7日分、達成の記録は1年分残る。機種変更の前はバックアップを</li>
+    </ul>
+    <h3>テンプレート</h3>
     <div class="sub">決まった1日の流れを保存して、別の日にまとめて入れられます。曜日を選んでおくと、その曜日に予定が空のままアプリを開いたとき自動で入ります。<br>直したいときは、「この日に入れる」→ 予定を直す → 同じ名前で「表示中の日を保存」で上書きできます。</div>
     <div class="times" style="grid-template-columns:minmax(0,1fr) auto">
       <input type="text" id="tplName" placeholder="名前（例：平日）">

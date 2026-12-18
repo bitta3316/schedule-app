@@ -66,6 +66,7 @@ function saveGame() {
   const limit = shift(today, -(KEEP_DAYS - 1));
   for (const o of [game.daily, game.stats, game.mset, game.missions]) for (const k of Object.keys(o)) if (k < limit) delete o[k];
   put(GAME_KEY, game);
+  archiveDay(today);
 }
 // レベル：必要な XP が 50, 200, 450, 800 … と増えていく（50 × (レベル-1)²）
 function lvl(xp) { return Math.floor(Math.sqrt(xp / 50)) + 1; }
@@ -179,15 +180,31 @@ function load() {
   for (const k of Object.keys(data)) if (k < limit) delete data[k];
   return data;
 }
+// ===== 長期の記録（達成カレンダー用） =====
+// 予定そのものは7日で消えるが、{ 日付: [完了数, 予定数, XP] } だけは1年分残す
+const ARC_KEY = "schedule-archive";
+let archive = get(ARC_KEY, {});
+// 前の版から使っている人のために、今ある日のデータを記録に入れておく
+setTimeout(() => { for (const k of Object.keys(days)) archiveDay(k); drawCal(); });
+function archiveDay(k) {
+  if (k > today) return;
+  const a = days[k] || [], xp = game.daily[k] || 0;
+  if (a.length || xp) archive[k] = [a.filter(x => x.done).length, a.length, xp];
+  else if (k >= shift(today, -(KEEP_DAYS - 1))) delete archive[k]; // 7日以内で空になった日は消す
+  const limit = shift(today, -400);
+  for (const d of Object.keys(archive)) if (d < limit) delete archive[d];
+  put(ARC_KEY, archive);
+}
 function save() {
   if (items.length) days[cur] = items; else delete days[cur];
   try { localStorage.setItem(KEY, JSON.stringify(days)); } catch {}
+  archiveDay(cur);
 }
 
 // ===== 画面を描く =====
 function show(key) { cur = key; items = days[cur] || []; render(); }
 function render() { items.sort((a, b) => a.start - b.start); save(); refresh(); }
-function refresh() { checkMissions(); drawGame(); drawTree(); drawMissions(); drawHabits(); drawHead(); drawNow(); drawChart(); drawList(); drawWeek(); drawTodo(); drawNote(); }
+function refresh() { checkMissions(); drawGame(); drawTree(); drawCal(); drawDot(); drawMissions(); drawHabits(); drawHead(); drawNow(); drawChart(); drawList(); drawWeek(); drawTodo(); drawNote(); }
 function dow(k) { const [y, m, d] = k.split("-").map(Number); return new Date(y, m - 1, d).getDay(); }
 
 function drawHead() {
@@ -369,7 +386,7 @@ $("lens").addEventListener("click", e => {
   if (!m || !$("start").value) return;
   $("end").value = toInput(Math.min(toMin($("start").value) + Number(m), 1440));
 });
-$("shifts").innerHTML = [5, 10, 15, 30].map(m => `<button type="button" data-sh="${m}">+${m}分</button>`).join("");
+$("shifts").innerHTML = [-10, -5, 5, 10, 15, 30].map(m => `<button type="button" data-sh="${m}">${m > 0 ? "+" : "−"}${Math.abs(m)}分</button>`).join("");
 
 // 名前を選んだら、前回の色と長さを入れる（追加のときだけ）
 $("title").addEventListener("input", () => {
@@ -386,11 +403,14 @@ $("shifts").addEventListener("click", e => {
   const it = items.find(x => x.id === editId);
   const later = items.filter(x => x.start >= it.start);
   if (Math.max(...later.map(x => x.end)) + d > 1440) { $("msg").textContent = "24:00 を超えてしまうので、ずらせません"; return; }
+  // 前にずらすとき：直前の予定の終わり（なければ 0:00）より前には行けない
+  const prevEnd = Math.max(0, ...items.filter(x => x.start < it.start).map(x => x.end));
+  if (it.start + d < prevEnd) { $("msg").textContent = "前の予定と重なるので、これ以上前にずらせません"; return; }
   snap();
   for (const x of later) { x.start += d; x.end += d; }
   $("dlg").close();
   render();
-  toast(`${later.length}件を${d}分後ろにずらしました`);
+  toast(`${later.length}件を${Math.abs(d)}分${d > 0 ? "後ろ" : "前"}にずらしました`);
 });
 $("colors").addEventListener("click", e => { if (e.target.dataset.c) pickColor(e.target.dataset.c); });
 $("cancel").addEventListener("click", () => $("dlg").close());
@@ -559,7 +579,7 @@ function clean(a) {
 }
 $("bkCopy").addEventListener("click", () => {
   save();
-  const txt = JSON.stringify({ days, templates, notes, todos, tplDays, game, habits });
+  const txt = JSON.stringify({ days, templates, notes, todos, tplDays, game, habits, archive });
   navigator.clipboard.writeText(txt)
     .then(() => menuMsg("コピーしました。メモなどに貼り付けて保存してください"))
     .catch(() => { $("bkText").value = txt; $("bkText").select(); menuMsg("自動でコピーできませんでした。下の欄の文字を全部選んでコピーしてください"); });
@@ -583,6 +603,11 @@ $("bkLoad").addEventListener("click", () => {
   if (Array.isArray(d.habits)) for (const h of d.habits) if (h && typeof h.title === "string" && !habits.some(x => x.title === h.title))
     habits.push({ id: newId(), title: h.title.slice(0, 100), log: Array.isArray(h.log) ? h.log.filter(k => /^\d{4}-\d{2}-\d{2}$/.test(k)) : [] });
   saveHabits();
+  for (const k of Object.keys(d.archive || {})) {
+    const r = d.archive[k];
+    if (/^\d{4}-\d{2}-\d{2}$/.test(k) && Array.isArray(r) && r.length === 3 && r.every(Number.isInteger) && !archive[k]) archive[k] = r;
+  }
+  put(ARC_KEY, archive);
   pruneNotes(); put(TODO_KEY, todos); put(TDAY_KEY, tplDays);
   try { localStorage.setItem(KEY, JSON.stringify(days)); } catch {}
   saveTpl();
@@ -707,6 +732,10 @@ $("badgeClose").addEventListener("click", () => $("badgeDlg").close());
 
 // ===== 毎日の習慣 =====
 let sureDel = null; // 削除ボタンを1回押した習慣の id（もう1回で削除）
+function drawDot() {
+  const n = habits.filter(h => !h.log.includes(today)).length + todos.length;
+  $("habitDot").textContent = n || "";
+}
 function drawHabits() {
   const n = habits.filter(h => h.log.includes(today)).length;
   $("habitCount").textContent = habits.length ? `今日 ${n}/${habits.length}` : "";
@@ -863,7 +892,7 @@ $("shareBtn").addEventListener("click", () => {
 // ===== スワイプで日付を切り替え =====
 let sx = null, sy = 0;
 document.querySelector("main").addEventListener("touchstart", e => {
-  if (e.target.closest("input, textarea, svg")) { sx = null; return; } // 入力中や円グラフの上では切り替えない
+  if (tab !== "plan" || e.target.closest("input, textarea, svg")) { sx = null; return; } // 入力中や円グラフの上では切り替えない
   sx = e.touches[0].clientX; sy = e.touches[0].clientY;
 }, { passive: true });
 document.querySelector("main").addEventListener("touchend", e => {
@@ -918,6 +947,51 @@ $("notifyBtn").addEventListener("click", () => {
 addEventListener("pointerdown", () => {
   try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); } catch {}
 }, { once: true });
+
+// ===== タブ =====
+let tab = "plan";
+function setTab(t) {
+  tab = t;
+  document.querySelector("main").dataset.tab = t;
+  for (const b of $("tabs").children) b.setAttribute("aria-selected", b.dataset.t === t);
+  $("fab").hidden = t !== "plan";
+  scrollTo(0, 0);
+}
+$("tabs").addEventListener("click", e => { const b = e.target.closest("[data-t]"); if (b) setTab(b.dataset.t); });
+
+// ===== 達成カレンダー =====
+function drawCal() {
+  const weeks = 18, first = shift(today, -(weeks * 7 - 1));
+  const start = shift(first, -dow(first)); // 日曜日から始める（縦が日〜土）
+  let html = "", k = start;
+  while (k <= today) {
+    const r = archive[k], rate = r && r[1] ? r[0] / r[1] : 0;
+    const lv = !r || !r[1] ? 0 : rate >= 1 ? 4 : rate >= 0.8 ? 3 : rate >= 0.5 ? 2 : 1;
+    html += `<button class="${lv ? "l" + lv : ""} ${k === today ? "today" : ""}" data-cal="${k}" aria-label="${dayLabel(k)}"></button>`;
+    k = shift(k, 1);
+  }
+  $("cal").innerHTML = html;
+  $("cal").scrollLeft = $("cal").scrollWidth;
+  $("calSpan").textContent = `${dayLabel(start)}〜`;
+  const ks = Object.keys(archive).filter(d => archive[d][1]).sort();
+  $("stDays").textContent = ks.length + "日";
+  $("stRate").textContent = ks.length ? Math.round(ks.reduce((a, d) => a + archive[d][0] / archive[d][1], 0) / ks.length * 100) + "%" : "—";
+  // 最長連続：達成率80%以上が続いた最長の日数
+  let best = 0, run = 0, prev = null;
+  for (const d of ks) {
+    const ok = archive[d][0] / archive[d][1] >= 0.8;
+    run = ok ? (prev && shift(prev, 1) === d ? run + 1 : 1) : 0;
+    prev = ok ? d : null;
+    best = Math.max(best, run);
+  }
+  $("stBest").textContent = best + "日";
+}
+$("cal").addEventListener("click", e => {
+  const k = e.target.dataset.cal;
+  if (!k) return;
+  const r = archive[k];
+  $("calInfo").textContent = r ? `${dayLabel(k)}：${r[0]}/${r[1]} 完了・+${r[2]} XP` : `${dayLabel(k)}：記録なし`;
+});
 
 // ===== 日付の切り替え =====
 $("prev").addEventListener("click", () => show(shift(cur, -1)));
