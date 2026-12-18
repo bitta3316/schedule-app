@@ -1,5 +1,11 @@
-// サービスワーカー：ファイルを端末に保存して、オフラインでも開けるようにする
-const CACHE = "schedule-v1";
+// サービスワーカー：まずネットから最新を取り、つながらないときだけ保存済みのファイルを使う
+const CACHE = "schedule-v2";
 const FILES = ["./", "./index.html", "./manifest.json"];
-self.addEventListener("install", e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))));
-self.addEventListener("fetch", e => e.respondWith(caches.match(e.request).then(r => r || fetch(e.request))));
+self.addEventListener("install", e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); });
+self.addEventListener("activate", e => e.waitUntil(
+  caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k))))
+));
+self.addEventListener("fetch", e => e.respondWith(
+  fetch(e.request).then(r => { const c = r.clone(); caches.open(CACHE).then(x => x.put(e.request, c)); return r; })
+    .catch(() => caches.match(e.request))
+));

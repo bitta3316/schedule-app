@@ -29,11 +29,20 @@
   li .text { flex: 1; }
   li.done .text { text-decoration: line-through; color: #888; }
   li button { background: #eee; color: #333; min-height: 36px; padding: 4px 10px; }
+  nav { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
+  nav button { background: rgba(255,255,255,.2); }
+  nav input { flex: 1; min-width: 0; }
   #msg { color: #cf222e; min-height: 1.5em; margin: 0; }
 </style>
 </head>
 <body>
-<header><h1>分刻み予定表</h1><div id="today"></div></header>
+<header><h1>分刻み予定表</h1>
+  <nav>
+    <button id="prev" aria-label="前の日">◀</button>
+    <input type="date" id="day">
+    <button id="next" aria-label="次の日">▶</button>
+  </nav>
+</header>
 <main>
   <section>
     <h2>1日の円グラフ</h2>
@@ -63,15 +72,49 @@
 // ===== データ =====
 // 予定1件 = { id, title, start, end, color, done }
 // start / end は「0:00 からの経過分」（例：9:15 → 555）
-const KEY = "schedule-items";
-let items = load();
+// 保存形式：{ "2026-12-18": [予定, 予定], "2026-12-17": [予定] }
+const KEY = "schedule-days";
+const OLD_KEY = "schedule-items"; // 最初の版の保存場所（日付なしのリスト）
+const KEEP_DAYS = 7;              // 今日を含めて残す日数
+
+// Date → "2026-12-18"（端末の現地時刻で作る）
+function dateKey(d) {
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+}
+// "2026-12-18" を n 日ずらす
+function shift(key, n) {
+  const [y, m, d] = key.split("-").map(Number);
+  return dateKey(new Date(y, m - 1, d + n));
+}
+
+const today = dateKey(new Date());
+let days = load();
+let cur = today;          // 表示中の日付
+let items = days[cur] || [];
 
 function load() {
-  try { return JSON.parse(localStorage.getItem(KEY)) || []; }
-  catch { return []; }
+  let data = {};
+  try {
+    data = JSON.parse(localStorage.getItem(KEY)) || {};
+    // 最初の版のデータがあれば、今日の予定として引き継ぐ
+    const old = JSON.parse(localStorage.getItem(OLD_KEY));
+    if (Array.isArray(old) && old.length && !data[today]) data[today] = old;
+    localStorage.removeItem(OLD_KEY);
+  } catch {}
+  // 古い日付を消す："YYYY-MM-DD" は文字列のまま大小比較できる
+  const limit = shift(today, -(KEEP_DAYS - 1));
+  for (const k of Object.keys(data)) if (k < limit) delete data[k];
+  return data;
 }
 function save() {
-  try { localStorage.setItem(KEY, JSON.stringify(items)); } catch {}
+  if (items.length) days[cur] = items; else delete days[cur];
+  try { localStorage.setItem(KEY, JSON.stringify(days)); } catch {}
+}
+function show(key) {
+  cur = key;
+  items = days[cur] || [];
+  document.getElementById("day").value = cur;
+  render();
 }
 
 // ===== 変換 =====
@@ -113,6 +156,7 @@ function drawChart() {
     svg += `<text x="${x}" y="${y}" font-size="9" text-anchor="middle" dominant-baseline="middle" fill="#555">${h}</text>`;
   }
   // 現在時刻の針
+  if (cur !== today) { document.getElementById("chart").innerHTML = svg; return; }
   const now = new Date();
   const [nx, ny] = point(now.getHours() * 60 + now.getMinutes(), R);
   svg += `<line x1="100" y1="100" x2="${nx}" y2="${ny}" stroke="#cf222e" stroke-width="2"/>`;
@@ -163,8 +207,10 @@ document.getElementById("list").addEventListener("click", e => {
   render();
 });
 
-document.getElementById("today").textContent = new Date().toLocaleDateString("ja-JP", { month: "long", day: "numeric", weekday: "short" });
-render();
+document.getElementById("prev").addEventListener("click", () => show(shift(cur, -1)));
+document.getElementById("next").addEventListener("click", () => show(shift(cur, 1)));
+document.getElementById("day").addEventListener("change", e => { if (e.target.value) show(e.target.value); });
+show(today);
 setInterval(drawChart, 60000); // 1分ごとに針を更新
 
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
