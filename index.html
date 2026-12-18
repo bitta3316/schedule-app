@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>分刻み予定表</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#1f6feb">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.5 system-ui, sans-serif; background: #f6f8fa; color: #1f2328; }
+  header { background: #1f6feb; color: #fff; padding: 12px 16px; }
+  header h1 { margin: 0; font-size: 20px; }
+  main { max-width: 600px; margin: 0 auto; padding: 16px; }
+  section { background: #fff; border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+  h2 { margin: 0 0 8px; font-size: 17px; }
+  svg { width: 100%; max-width: 360px; display: block; margin: 0 auto; }
+  form { display: grid; gap: 8px; }
+  .row { display: flex; gap: 8px; align-items: center; }
+  input, button { font-size: 16px; padding: 10px; border-radius: 8px; border: 1px solid #ccc; }
+  input[type=text] { width: 100%; }
+  .row input[type=time] { flex: 1; min-width: 0; }
+  .row input[type=color] { flex: none; width: 48px; padding: 2px; }
+  button { background: #1f6feb; color: #fff; border: none; min-height: 44px; }
+  ul { list-style: none; padding: 0; margin: 0; }
+  li { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid #eee; }
+  li input[type=checkbox] { width: 24px; height: 24px; }
+  li .dot { width: 12px; height: 12px; border-radius: 50%; flex: none; }
+  li .text { flex: 1; }
+  li.done .text { text-decoration: line-through; color: #888; }
+  li button { background: #eee; color: #333; min-height: 36px; padding: 4px 10px; }
+  #msg { color: #cf222e; min-height: 1.5em; margin: 0; }
+</style>
+</head>
+<body>
+<header><h1>分刻み予定表</h1><div id="today"></div></header>
+<main>
+  <section>
+    <h2>1日の円グラフ</h2>
+    <svg id="chart" viewBox="0 0 200 200"></svg>
+  </section>
+
+  <section>
+    <h2>チェックリスト <span id="progress"></span></h2>
+    <ul id="list"></ul>
+  </section>
+
+  <section>
+    <h2>予定を追加</h2>
+    <form id="form">
+      <input type="text" id="title" placeholder="予定の名前" required>
+      <div class="row">
+        <input type="time" id="start" required> 〜 <input type="time" id="end" required>
+        <input type="color" id="color" value="#4e79a7">
+      </div>
+      <p id="msg"></p>
+      <button type="submit">追加</button>
+    </form>
+  </section>
+</main>
+
+<script>
+// ===== データ =====
+// 予定1件 = { id, title, start, end, color, done }
+// start / end は「0:00 からの経過分」（例：9:15 → 555）
+const KEY = "schedule-items";
+let items = load();
+
+function load() {
+  try { return JSON.parse(localStorage.getItem(KEY)) || []; }
+  catch { return []; }
+}
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(items)); } catch {}
+}
+
+// ===== 変換 =====
+// "09:15" → 555
+function toMin(hhmm) {
+  const [h, m] = hhmm.split(":").map(Number);
+  return h * 60 + m;
+}
+// 555 → "9:15"（Python の // は JavaScript では Math.floor(… / …)）
+function toHHMM(min) {
+  const h = Math.floor(min / 60);
+  const m = min % 60;
+  return h + ":" + String(m).padStart(2, "0");
+}
+// HTML に文字を入れるときの安全対策（<script> などを無効化する）
+function esc(s) {
+  return s.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+// ===== 円グラフ =====
+// 経過分 → 円周上の座標。0:00 を真上にするため -90度ずらす
+function point(min, r) {
+  const rad = (min / 1440 * 360 - 90) * Math.PI / 180;
+  return [100 + r * Math.cos(rad), 100 + r * Math.sin(rad)];
+}
+function drawChart() {
+  const R = 90;
+  let svg = `<circle cx="100" cy="100" r="${R}" fill="#eee"/>`;
+  for (const it of items) {
+    const [x1, y1] = point(it.start, R);
+    const [x2, y2] = point(it.end, R);
+    const large = (it.end - it.start) > 720 ? 1 : 0; // 半周(12時間)より大きいか
+    const op = it.done ? 0.35 : 1;
+    svg += `<path d="M100 100 L${x1} ${y1} A${R} ${R} 0 ${large} 1 ${x2} ${y2} Z" fill="${it.color}" opacity="${op}"/>`;
+  }
+  // 時刻の目盛り（0, 6, 12, 18時）
+  for (const h of [0, 6, 12, 18]) {
+    const [x, y] = point(h * 60, 78);
+    svg += `<text x="${x}" y="${y}" font-size="9" text-anchor="middle" dominant-baseline="middle" fill="#555">${h}</text>`;
+  }
+  // 現在時刻の針
+  const now = new Date();
+  const [nx, ny] = point(now.getHours() * 60 + now.getMinutes(), R);
+  svg += `<line x1="100" y1="100" x2="${nx}" y2="${ny}" stroke="#cf222e" stroke-width="2"/>`;
+  document.getElementById("chart").innerHTML = svg;
+}
+
+// ===== チェックリスト =====
+function drawList() {
+  items.sort((a, b) => a.start - b.start);
+  document.getElementById("list").innerHTML = items.map(it => `
+    <li class="${it.done ? "done" : ""}">
+      <input type="checkbox" data-id="${it.id}" ${it.done ? "checked" : ""}>
+      <span class="dot" style="background:${it.color}"></span>
+      <span class="text">${toHHMM(it.start)}〜${toHHMM(it.end)}　${esc(it.title)}</span>
+      <button data-del="${it.id}">削除</button>
+    </li>`).join("") || "<li>予定はまだありません</li>";
+  const done = items.filter(it => it.done).length;
+  document.getElementById("progress").textContent = `(${done}/${items.length})`;
+}
+
+function render() { drawChart(); drawList(); save(); }
+
+// ===== 操作 =====
+document.getElementById("form").addEventListener("submit", e => {
+  e.preventDefault();
+  const title = document.getElementById("title").value.trim();
+  const start = toMin(document.getElementById("start").value);
+  const end = toMin(document.getElementById("end").value);
+  const msg = document.getElementById("msg");
+  if (end <= start) { msg.textContent = "終了は開始より後にしてください"; return; }
+  // 重なりチェック：既存の予定と時間がかぶっていないか
+  const hit = items.find(it => start < it.end && it.start < end);
+  if (hit) { msg.textContent = `「${hit.title}」と時間が重なっています`; return; }
+  msg.textContent = "";
+  items.push({ id: Date.now(), title, start, end, color: document.getElementById("color").value, done: false });
+  e.target.reset();
+  render();
+});
+
+document.getElementById("list").addEventListener("click", e => {
+  const t = e.target;
+  if (t.dataset.id) {
+    const it = items.find(x => x.id === Number(t.dataset.id));
+    it.done = t.checked;
+  } else if (t.dataset.del) {
+    items = items.filter(x => x.id !== Number(t.dataset.del));
+  } else return;
+  render();
+});
+
+document.getElementById("today").textContent = new Date().toLocaleDateString("ja-JP", { month: "long", day: "numeric", weekday: "short" });
+render();
+setInterval(drawChart, 60000); // 1分ごとに針を更新
+
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+</script>
+</body>
+</html>
