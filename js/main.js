@@ -1,0 +1,44 @@
+// 分刻み予定表：日付の切り替え・起動時の処理（最後に読み込む）
+// ※ ファイルは index.html に書いた順に読み込まれ、すべてのファイルで変数と関数を共有します。
+"use strict";
+
+// ===== 日付の切り替え =====
+$("prev").addEventListener("click", () => show(shift(cur, -1)));
+$("next").addEventListener("click", () => show(shift(cur, 1)));
+$("toToday").addEventListener("click", () => show(today));
+$("day").addEventListener("change", e => { if (e.target.value) show(e.target.value); });
+$("fab").addEventListener("click", () => openSheet(null));
+
+// 30秒ごとに「今」を更新。日付が変わっていたら今日に合わせる
+setInterval(() => {
+  const t = dateKey(new Date());
+  if (t !== today) { const wasToday = cur === today; today = t; days = load(); pruneNotes(); if (wasToday) cur = today; show(cur); }
+  else refresh();
+  checkAlerts();
+}, 15000);
+
+show(today);
+// バックアップを2週間していなければ、週に1回まで知らせる
+if (Object.keys(archive).length >= 3 && (settings.lastBackup || "") < shift(today, -14) && get("schedule-bkremind", "") < shift(today, -6)) {
+  put("schedule-bkremind", today);
+  setTimeout(() => toast("しばらくバックアップしていません（☰ → バックアップ）", false), 2500);
+}
+// 昨日の達成率が足りず、おととい以前は続いていたなら、おやすみ券で連続記録を守る
+{
+  const y = shift(today, -1);
+  if (game.tickets > 0 && !game.good.includes(y) && game.good.includes(shift(y, -1))) {
+    game.tickets--; game.good.push(y); saveGame(); refresh();
+    setTimeout(() => toast(`おやすみ券を使って、${dayLabel(y)}の連続記録を守りました`, false), 1200);
+  }
+}
+if (get("schedule-report", "") !== weekStart()) {
+  put("schedule-report", weekStart());
+  const s = weekSum(shift(weekStart(), -7));
+  if (s.total || s.xp) setTimeout(openReport, 600);
+}
+if (!items.length && tplFor(today) && get(AUTO_KEY, "") !== today) {
+  put(AUTO_KEY, today);
+  applyTpl(tplFor(today));
+  toast(`${WEEK[dow(today)]}曜日なので「${tplFor(today)}」を入れました`);
+}
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});

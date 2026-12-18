@@ -1,0 +1,182 @@
+// 分刻み予定表：タブ・カテゴリと週の目標・先週のまとめ・満足度・達成カレンダー
+// ※ ファイルは index.html に書いた順に読み込まれ、すべてのファイルで変数と関数を共有します。
+"use strict";
+
+// ===== タブ =====
+let tab = "plan";
+function setTab(t) {
+  tab = t;
+  document.querySelector("main").dataset.tab = t;
+  for (const b of $("tabs").children) b.setAttribute("aria-selected", b.dataset.t === t);
+  $("fab").hidden = t !== "plan";
+  scrollTo(0, 0);
+}
+$("tabs").addEventListener("click", e => { const b = e.target.closest("[data-t]"); if (b) setTab(b.dataset.t); });
+
+// ===== カテゴリ別の時間と週の目標 =====
+function weekMinutes() {
+  const m = Array(8).fill(0);
+  for (let k = weekStart(); k <= today; k = shift(k, 1))
+    for (const it of days[k] || []) if (it.done) m[catOf(it)] += it.end - it.start;
+  return m;
+}
+function drawCats() {
+  const m = weekMinutes(), max = Math.max(60, ...m);
+  $("weekRange").textContent = dayLabel(weekStart()) + "〜";
+  $("catStats").innerHTML = settings.cats.map((n, i) => {
+    const g = settings.goals[i] * 60;
+    if (!m[i] && !g) return "";
+    const pct = g ? Math.min(m[i] / g, 1) * 100 : m[i] / max * 100;
+    return `<li class="${g && m[i] >= g ? "ok" : ""}"><span class="ti" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(n)}</span>
+      <div class="meter"><i style="width:${pct}%;background:${PALETTE[i]}"></i></div>
+      <span class="r">${dur(m[i])}${g ? " / " + settings.goals[i] + "時間" : ""}</span></li>`;
+  }).join("") || `<li class="sub" style="display:block">今週はまだ完了した予定がありません</li>`;
+}
+function checkGoals() {
+  const m = weekMinutes(), wk = weekStart(), got = game.goalDone[wk] = game.goalDone[wk] || [];
+  settings.goals.forEach((h, i) => {
+    if (h > 0 && m[i] >= h * 60 && !got.includes(i)) {
+      got.push(i); game.goalCount++;
+      toast(`週の目標達成：${settings.cats[i]} ${h}時間 +100 XP`, false);
+      gain(100); confetti();
+    }
+  });
+}
+function drawCatEdit() {
+  $("catEdit").innerHTML = settings.cats.map((n, i) => `<div class="catEdit"><i style="background:${PALETTE[i]}"></i>
+    <input type="text" data-cat="${i}" value="${esc(n)}" maxlength="10" aria-label="カテゴリ名">
+    <input type="number" data-goal="${i}" value="${settings.goals[i]}" min="0" max="100" inputmode="numeric" aria-label="週の目標（時間）"></div>`).join("");
+}
+$("catEdit").addEventListener("change", e => {
+  const { cat, goal } = e.target.dataset;
+  if (cat) settings.cats[cat] = e.target.value.trim() || settings.cats[cat];
+  if (goal) settings.goals[goal] = Math.max(0, Math.min(100, Math.round(Number(e.target.value) || 0)));
+  put(SET_KEY, settings); drawColors(); refresh();
+});
+
+// ===== 先週のまとめ =====
+function weekSum(ws) {
+  const s = { done: 0, total: 0, xp: 0, days: 0, cm: Array(8).fill(0), best: null, moods: [] };
+  for (let i = 0; i < 7; i++) {
+    const k = shift(ws, i), r = archive[k];
+    if (moods[k]) s.moods.push(moods[k]);
+    if (!r) continue;
+    s.done += r[0]; s.total += r[1]; s.xp += r[2];
+    if (r[1]) s.days++;
+    if (r[3]) r[3].forEach((m, j) => s.cm[j] += m);
+    const score = r[1] ? r[0] / r[1] * 1000 + r[2] : -1; // 達成率が高い日、同じなら XP が多い日
+    if (r[1] && (!s.best || score > s.best[1])) s.best = [k, score, r[0], r[1]];
+  }
+  return s;
+}
+function diff(a, b, unit = "") {
+  if (!b) return "";
+  const d = a - b;
+  return d ? `<span class="${d > 0 ? "up" : "down"}">先々週より ${d > 0 ? "+" : "−"}${Math.abs(d)}${unit}</span>` : `<span class="sub" style="font-size:12px">先々週と同じ</span>`;
+}
+function openReport() {
+  const ws = shift(weekStart(), -7), s = weekSum(ws), p = weekSum(shift(ws, -7));
+  $("repTitle").textContent = `先週のまとめ（${dayLabel(ws)}〜${dayLabel(shift(ws, 6))}）`;
+  if (!s.total && !s.xp) {
+    $("repBody").innerHTML = `<p class="sub">先週の記録はまだありません。今週の分は、来週ここで見られます。</p>`;
+  } else {
+    const rate = s.total ? Math.round(s.done / s.total * 100) : 0, pr = p.total ? Math.round(p.done / p.total * 100) : 0;
+    const max = Math.max(60, ...s.cm);
+    const cats = settings.cats.map((n, i) => s.cm[i] ? `<li><span>${esc(n)}</span>
+      <div class="meter"><i style="width:${s.cm[i] / max * 100}%;background:${PALETTE[i]}"></i></div><span class="r">${dur(s.cm[i])}</span></li>` : "").join("");
+    const mood = s.moods.length ? (s.moods.reduce((a, b) => a + b, 0) / s.moods.length).toFixed(1) : "—";
+    $("repBody").innerHTML = `<div class="big3">
+        <div><b>${s.done}</b><span class="sub">完了した予定</span>${diff(s.done, p.done, "件")}</div>
+        <div><b>${rate}%</b><span class="sub">達成率</span>${diff(rate, pr, "%")}</div>
+        <div><b>+${s.xp}</b><span class="sub">XP</span>${diff(s.xp, p.xp)}</div></div>
+      <div class="sub">記録した日 ${s.days}日・平均満足度 ${mood}</div>
+      ${s.best ? `<p style="margin:8px 0">いちばん良かった日：<b>${dayLabel(s.best[0])}</b>（${s.best[2]}/${s.best[3]} 完了）</p>` : ""}
+      ${cats ? `<div class="sub" style="font-weight:600">カテゴリ別の時間</div><ul class="cats">${cats}</ul>` : ""}`;
+  }
+  $("report").showModal();
+}
+$("reportBtn").addEventListener("click", openReport);
+$("repClose").addEventListener("click", () => $("report").close());
+
+// ===== 今日の満足度 =====
+const MOOD_LABELS = ["1 残念", "2", "3 ふつう", "4", "5 最高"];
+function drawMood() {
+  $("mood").innerHTML = MOOD_LABELS.map((l, i) => `<button type="button" data-mood="${i + 1}" aria-pressed="${moods[cur] === i + 1}">${l}</button>`).join("");
+}
+$("mood").addEventListener("click", e => {
+  const v = Number(e.target.dataset.mood);
+  if (!v || cur > today) return;
+  const first = !moods[cur];
+  moods[cur] = v;
+  const limit = shift(today, -400);
+  for (const k of Object.keys(moods)) if (k < limit) delete moods[k];
+  put(MOOD_KEY, moods);
+  if (first) gain(5, e.target);
+  refresh();
+});
+
+// ===== 達成カレンダー =====
+function drawCal() {
+  const weeks = 18, first = shift(today, -(weeks * 7 - 1));
+  const start = shift(first, -dow(first)); // 日曜日から始める（縦が日〜土）
+  let html = "", k = start;
+  while (k <= today) {
+    const r = archive[k], rate = r && r[1] ? r[0] / r[1] : 0;
+    const lv = !r || !r[1] ? 0 : rate >= 1 ? 4 : rate >= 0.8 ? 3 : rate >= 0.5 ? 2 : 1;
+    html += `<button class="${lv ? "l" + lv : ""} ${k === today ? "today" : ""}" data-cal="${k}" aria-label="${dayLabel(k)}"></button>`;
+    k = shift(k, 1);
+  }
+  $("cal").innerHTML = html;
+  $("cal").scrollLeft = $("cal").scrollWidth;
+  $("calSpan").textContent = `${dayLabel(start)}〜`;
+  const ks = Object.keys(archive).filter(d => archive[d][1]).sort();
+  $("stDays").textContent = ks.length + "日";
+  $("stRate").textContent = ks.length ? Math.round(ks.reduce((a, d) => a + archive[d][0] / archive[d][1], 0) / ks.length * 100) + "%" : "—";
+  // 最長連続：達成率80%以上が続いた最長の日数
+  let best = 0, run = 0, prev = null;
+  for (const d of ks) {
+    const ok = archive[d][0] / archive[d][1] >= 0.8;
+    run = ok ? (prev && shift(prev, 1) === d ? run + 1 : 1) : 0;
+    prev = ok ? d : null;
+    best = Math.max(best, run);
+  }
+  $("stBest").textContent = best + "日";
+}
+$("cal").addEventListener("click", e => {
+  const k = e.target.dataset.cal;
+  if (!k) return;
+  const r = archive[k];
+  $("calInfo").textContent = (r ? `${dayLabel(k)}：${r[0]}/${r[1]} 完了・+${r[2]} XP` : `${dayLabel(k)}：記録なし`) + (moods[k] ? `・満足度 ${moods[k]}` : "");
+});
+
+// どのフォームも、送信でページを読み込み直さない（Enter キー対策）
+document.addEventListener("submit", e => e.preventDefault());
+
+// 今から始める：今（5分単位で切り捨て）から、前回と同じ長さで入れる（次の予定の手前まで）
+function startNow(title) {
+  const n = nowMin();
+  // 5分単位で切り捨て。ただし、もう終わった予定の終わりより前にはしない（重なり防止）
+  const s = Math.max(Math.floor(n / 5) * 5, ...items.filter(x => x.start <= n).map(x => x.end));
+  if (!title) return openSheet(null, s);
+  const h = history()[title] || { color: PALETTE[0], len: 30 };
+  const nx = items.find(x => x.start > s);
+  const e = Math.min(s + h.len, nx ? nx.start : 1440);
+  if (e <= s) return toast("すぐ後に予定があるので入れられません", false);
+  snap();
+  items.push({ id: newId(), title, start: s, end: e, color: h.color, note: "", done: false });
+  render();
+  toast(`「${title}」を ${toHHMM(s)}〜${toHHMM(e)} で始めました`);
+}
+
+// 円グラフの空いているところ → その時刻（15分単位）で追加
+function addAtChart(e) {
+  const r = $("chart").getBoundingClientRect(), k = 228 / r.width; // 画面の座標 → viewBox の座標
+  const dx = (e.clientX - r.left) * k - 14 - 100, dy = (e.clientY - r.top) * k - 14 - 100;
+  const d = Math.hypot(dx, dy);
+  if (d < 55 || d > 104) return; // 輪の上だけ
+  let a = Math.atan2(dy, dx) + Math.PI / 2; // 真上を 0 にする
+  if (a < 0) a += Math.PI * 2;
+  const m = Math.floor(a / (Math.PI * 2) * 1440 / 15) * 15;
+  const inside = items.find(it => it.start <= m && m < it.end);
+  openSheet(null, inside ? inside.end : m);
+}

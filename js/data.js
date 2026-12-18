@@ -1,0 +1,201 @@
+// 分刻み予定表：設定・変換・データの読み書き・ゲームの状態・今日のミッション
+// ※ ファイルは index.html に書いた順に読み込まれ、すべてのファイルで変数と関数を共有します。
+"use strict";
+
+// ===== 設定 =====
+// 保存形式：{ "2026-12-18": [予定, 予定], ... }
+// 予定1件 = { id, title, start, end, color, done }　start/end は 0:00 からの経過分
+const KEY = "schedule-days";
+const OLD_KEY = "schedule-items"; // 最初の版の保存場所
+const TPL_KEY = "schedule-templates"; // テンプレート：{ "平日": [{title,start,end,color}, ...] }
+const KEEP_DAYS = 7;              // 今日を含めて残す日数
+const PALETTE = ["#2f6fec", "#e5484d", "#f08c00", "#2b9a66", "#8e4ec6", "#0b9ab5", "#d6409f", "#6b7280"];
+const LENGTHS = [15, 30, 45, 60, 90, 120]; // 長さボタン（分）
+const WEEK = "日月火水木金土";
+
+const $ = id => document.getElementById(id);
+const pad = n => String(n).padStart(2, "0");
+
+// ===== 変換 =====
+function dateKey(d) { return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
+function shift(key, n) { const [y, m, d] = key.split("-").map(Number); return dateKey(new Date(y, m - 1, d + n)); }
+function toMin(v) { const [h, m] = v.split(":").map(Number); return h * 60 + m; }
+function toHHMM(min) { return Math.floor(min / 60) + ":" + pad(min % 60); }          // 555 → "9:15"
+function toInput(min) { return pad(Math.floor(min / 60) % 24) + ":" + pad(min % 60); } // 555 → "09:15"（入力欄用）
+function dur(min) { const h = Math.floor(min / 60), m = min % 60; return (h ? h + "時間" : "") + (m || !h ? m + "分" : ""); }
+function nowMin() { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); }
+function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+
+// ===== データ =====
+let today = dateKey(new Date());
+let days = load();
+let cur = today;   // 表示中の日付
+let items = [];    // 表示中の日の予定
+let editId = null; // 編集中の予定の id（追加のときは null）
+let color = PALETTE[0];
+let undo = null;   // 取り消し用：{ key: 日付, items: 変更前の予定 }
+// 小さな保存ヘルパー（get と put は下で定義。関数宣言は先に使える）
+function get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }
+function put(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+const NOTE_KEY = "schedule-notes", TODO_KEY = "schedule-todos", TDAY_KEY = "schedule-tpl-days", AUTO_KEY = "schedule-auto";
+let notes = get(NOTE_KEY, {});     // { "2026-12-18": "メモ" }
+let todos = get(TODO_KEY, []);     // [{ id, title }]
+let tplDays = get(TDAY_KEY, {});   // { "1": "平日", ... }（曜日番号 0=日 → テンプレート名）
+function pruneNotes() {
+  const limit = shift(today, -(KEEP_DAYS - 1));
+  for (const k of Object.keys(notes)) if (k < limit) delete notes[k];
+  put(NOTE_KEY, notes);
+}
+pruneNotes();
+// ===== ゲームの状態 =====
+const GAME_KEY = "schedule-game";
+let game = Object.assign({ xp: 0, good: [], perfect: [], badges: {}, daily: {}, todoDone: 0, timers: 0, early: false,
+  stats: {}, mset: {}, missions: {}, mCount: 0, goalDone: {}, goalCount: 0, tickets: 0, ticketDay: "" }, get(GAME_KEY, {}));
+// stats：日ごとの回数 { "2026-12-18": { timers, todos } }
+// mset：日ごとのミッション { 日付: [id, id, id] }　missions：クリア済み { 日付: [id] }
+const HABIT_KEY = "schedule-habits";
+let habits = get(HABIT_KEY, []); // [{ id, title, log: ["2026-12-18", ...] }]
+function saveHabits() { for (const h of habits) h.log = h.log.slice(-400); put(HABIT_KEY, habits); }
+function hStreak(h) {
+  let k = h.log.includes(today) ? today : shift(today, -1), n = 0;
+  while (h.log.includes(k)) { n++; k = shift(k, -1); }
+  return n;
+}
+function stat() { return game.stats[today] = game.stats[today] || {}; }
+function saveGame() {
+  game.good = game.good.slice(-400);
+  game.perfect = game.perfect.slice(-400);
+  const limit = shift(today, -(KEEP_DAYS - 1));
+  for (const o of [game.daily, game.stats, game.mset, game.missions, game.goalDone]) for (const k of Object.keys(o)) if (k < limit) delete o[k];
+  put(GAME_KEY, game);
+  archiveDay(today);
+}
+// レベル：必要な XP が 50, 200, 450, 800 … と増えていく（50 × (レベル-1)²）
+function lvl(xp) { return Math.floor(Math.sqrt(xp / 50)) + 1; }
+function lvXp(l) { return 50 * (l - 1) ** 2; }
+function lvTitle(l) { return l >= 16 ? "時間マスター" : l >= 12 ? "時間の達人" : l >= 8 ? "時間の職人" : l >= 5 ? "段取り上手" : l >= 3 ? "駆け出し" : "見習い"; }
+// 連続記録：達成率80%以上の日が何日続いているか（今日がまだなら昨日から数える）
+function streak() {
+  let k = game.good.includes(today) ? today : shift(today, -1), n = 0;
+  while (game.good.includes(k)) { n++; k = shift(k, -1); }
+  return n;
+}
+const BADGES = [
+  ["first", "はじめの一歩", "予定を1つ完了する", g => g.xp > 0],
+  ["perfect", "パーフェクト", "1日の予定を全部完了する", g => g.perfect.length > 0],
+  ["s3", "3日連続", "達成率80%以上を3日続ける", () => streak() >= 3],
+  ["s7", "1週間連続", "達成率80%以上を7日続ける", () => streak() >= 7],
+  ["lv5", "段取り上手", "レベル5になる", g => lvl(g.xp) >= 5],
+  ["lv10", "時間の職人", "レベル10になる", g => lvl(g.xp) >= 10],
+  ["early", "早起き", "6時より前に始まる予定を完了する", g => g.early],
+  ["focus", "集中の人", "集中タイマーを最後までやり切る", g => g.timers > 0],
+  ["todo10", "片付け名人", "やることを10件完了する", g => g.todoDone >= 10],
+  ["habit7", "習慣の鬼", "同じ習慣を7日続ける", () => habits.some(h => hStreak(h) >= 7)],
+  ["goal1", "目標達成", "カテゴリの週の目標を達成する", g => g.goalCount > 0],
+  ["mood7", "ふりかえり上手", "満足度を7日記録する", () => Object.keys(moods).length >= 7],
+  ["m10", "ミッション達成10回", "今日のミッションを合計10回クリアする", g => g.mCount >= 10],
+];
+
+// ===== 今日のミッション =====
+// [id, 内容, XP, 今日の状況 c から [今の数, 目標] を返す関数]
+const MISSIONS = [
+  ["ontime3", "時間内に予定を3つ完了", 30, c => [c.ontime, 3]],
+  ["morning2", "12時までに予定を2つ完了", 25, c => [c.morning, 2]],
+  ["timer1", "集中タイマーを1回やり切る", 20, c => [c.timers, 1]],
+  ["todo1", "やることを1つ片付ける", 15, c => [c.todos, 1]],
+  ["rate80", "達成率80%以上（%）", 30, c => [Math.round(c.rate * 100), 80]],
+  ["habit", "習慣を全部チェック", 25, c => [c.habitDone, Math.max(c.habitAll, 1)]],
+  ["plan5", "予定を5つ以上立てる", 15, c => [c.planned, 5]],
+  ["memo", "この日のメモを書く", 10, c => [c.memo, 1]],
+];
+// 日付の文字列から毎回同じ乱数を作る（同じ日なら同じミッションになる）
+function seeded(str) {
+  let h = 2166136261;
+  for (const ch of str) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+  return () => { h = Math.imul(h ^ (h >>> 15), 2246822507); h = Math.imul(h ^ (h >>> 13), 3266489909); return ((h ^= h >>> 16) >>> 0) / 4294967296; };
+}
+function todaysMissions() {
+  if (!game.mset[today]) {
+    const r = seeded(today);
+    const pool = MISSIONS.filter(m => m[0] !== "habit" || habits.length); // 習慣がないなら習慣ミッションは出さない
+    game.mset[today] = pool.map(m => [r(), m[0]]).sort((a, b) => a[0] - b[0]).slice(0, 3).map(x => x[1]);
+    saveGame();
+  }
+  return game.mset[today].map(id => MISSIONS.find(m => m[0] === id)).filter(Boolean);
+}
+function mctx() {
+  const a = days[today] || [], done = a.filter(x => x.done), st = game.stats[today] || {};
+  return {
+    ontime: done.filter(x => x.ontime).length,
+    morning: done.filter(x => x.doneAt != null && x.doneAt < 720).length,
+    timers: st.timers || 0, todos: st.todos || 0,
+    rate: a.length ? done.length / a.length : 0, planned: a.length,
+    memo: (notes[today] || "").trim() ? 1 : 0,
+    habitAll: habits.length, habitDone: habits.filter(h => h.log.includes(today)).length,
+  };
+}
+function checkMissions() {
+  const c = mctx(), got = game.missions[today] = game.missions[today] || [];
+  for (const [id, label, xp, f] of todaysMissions()) {
+    const [v, goal] = f(c);
+    if (v >= goal && !got.includes(id)) {
+      got.push(id); game.mCount++;
+      toast(`ミッションクリア：${label.replace("（%）", "")} +${xp} XP`, false);
+      gain(xp);
+    }
+  }
+  // 3つ全部クリアした日は、おやすみ券を1枚（2枚まで）
+  if (got.length >= 3 && game.ticketDay !== today) {
+    game.ticketDay = today;
+    if (game.tickets < 2) { game.tickets++; setTimeout(() => toast("おやすみ券をもらいました（休んだ日の連続記録を守ります）", false), 1500); }
+    saveGame();
+  }
+}
+function drawMissions() {
+  const c = mctx(), got = game.missions[today] || [];
+  $("missions").innerHTML = todaysMissions().map(([id, label, xp, f]) => {
+    const [v, goal] = f(c), ok = got.includes(id);
+    return `<li class="${ok ? "ok" : ""}"><span class="mk">${ok ? "✓" : "○"}</span><span class="n">${label.replace("（%）", "")}</span>
+      <span class="r">${Math.min(v, goal)}/${goal}${id === "rate80" ? "%" : ""}</span><span class="xp">+${xp}</span></li>`;
+  }).join("");
+}
+// テーマ色：[名前, 解放されるレベル, 色]
+const THEMES = [["青", 1, "#2f6fec"], ["緑", 3, "#2b9a66"], ["オレンジ", 5, "#e8590c"], ["紫", 8, "#7048e8"], ["ピンク", 12, "#d6336c"], ["黒", 16, "#212529"]];
+const SET_KEY = "schedule-settings";
+let settings = Object.assign({ alerts: true, sound: true, theme: "#2f6fec", pre: 0,
+  cats: ["勉強", "大事なこと", "食事", "運動", "趣味", "身の回り", "遊び", "その他"], // PALETTE と同じ順番
+  goals: [0, 0, 0, 0, 0, 0, 0, 0] // 週の目標（時間）
+}, get(SET_KEY, {}));
+const MOOD_KEY = "schedule-moods";
+let moods = get(MOOD_KEY, {}); // { "2026-12-18": 4 }
+// 予定の色 → カテゴリ番号（パレットにない色は「その他」）
+function catOf(it) { const i = PALETTE.indexOf(it.color); return i < 0 ? 7 : i; }
+// 今週の月曜日
+function weekStart() { return shift(today, -((dow(today) + 6) % 7)); }
+function applyTheme() {
+  const t = THEMES.find(x => x[2] === settings.theme) || THEMES[0];
+  document.documentElement.style.setProperty("--pri", t[2]);
+  document.querySelector('meta[name="theme-color"]').content = t[2];
+}
+applyTheme();
+let templates = {};
+try { templates = JSON.parse(localStorage.getItem(TPL_KEY)) || {}; } catch {}
+function saveTpl() { try { localStorage.setItem(TPL_KEY, JSON.stringify(templates)); } catch {} }
+// 変更する前の状態を覚えておく（「元に戻す」で使う）
+function snap() { undo = { key: cur, items: items.map(x => ({ ...x })) }; }
+let seq = 0;
+// 重ならない id を作る（同じミリ秒に2件作っても別の番号になる）
+function newId() { return seq = Math.max(seq + 1, Date.now()); }
+
+function load() {
+  let data = {};
+  try {
+    data = JSON.parse(localStorage.getItem(KEY)) || {};
+    const old = JSON.parse(localStorage.getItem(OLD_KEY));
+    if (Array.isArray(old) && old.length && !data[today]) data[today] = old;
+    localStorage.removeItem(OLD_KEY);
+  } catch {}
+  const limit = shift(today, -(KEEP_DAYS - 1)); // "YYYY-MM-DD" は文字列のまま大小比較できる
+  for (const k of Object.keys(data)) if (k < limit) delete data[k];
+  return data;
+}

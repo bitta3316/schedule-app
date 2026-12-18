@@ -1,0 +1,103 @@
+// 分刻み予定表：メニュー（テンプレート・バックアップ）
+// ※ ファイルは index.html に書いた順に読み込まれ、すべてのファイルで変数と関数を共有します。
+"use strict";
+
+// ===== メニュー（テンプレート・バックアップ） =====
+function menuMsg(t) { $("menuMsg").textContent = t; }
+function tplFor(k) { const n = tplDays[dow(k)]; return n && templates[n] ? n : null; }
+function applyTpl(n) {
+  snap();
+  items = templates[n].map(x => ({ ...x, id: newId(), done: false }));
+  render();
+  toast(`「${n}」を入れました`);
+}
+function drawTpl() {
+  const names = Object.keys(templates);
+  $("tplList").innerHTML = names.length ? names.map(n => `<li><span class="n">${esc(n)}（${templates[n].length}件）</span>
+    <button type="button" data-apply="${esc(n)}">この日に入れる</button>
+    <button type="button" class="del" data-tdel="${esc(n)}">削除</button>
+    <div class="wdays">${[...WEEK].map((w, i) => `<button type="button" data-wd="${i}" data-name="${esc(n)}" aria-pressed="${tplDays[i] === n}">${w}</button>`).join("")}</div></li>`).join("")
+    : `<li class="sub" style="display:block;border:0">まだありません</li>`;
+}
+$("menuBtn").addEventListener("click", () => { drawTpl(); drawSettings(); drawCatEdit(); menuMsg(""); $("menu").showModal(); });
+$("menuClose").addEventListener("click", () => $("menu").close());
+$("menu").addEventListener("click", e => { if (e.target === $("menu")) $("menu").close(); });
+
+$("tplSave").addEventListener("click", () => {
+  const n = $("tplName").value.trim();
+  if (!n) return menuMsg("テンプレートの名前を入れてください");
+  if (!items.length) return menuMsg("表示中の日に予定がありません");
+  templates[n] = items.map(({ title, start, end, color, note }) => ({ title, start, end, color, note }));
+  saveTpl(); drawTpl();
+  $("tplName").value = "";
+  menuMsg(`「${n}」を保存しました`);
+});
+$("tplList").addEventListener("click", e => {
+  const { apply, tdel } = e.target.dataset;
+  const { wd, name } = e.target.dataset;
+  if (apply) { $("menu").close(); applyTpl(apply); }
+  else if (tdel) {
+    delete templates[tdel];
+    for (const w of Object.keys(tplDays)) if (tplDays[w] === tdel) delete tplDays[w];
+    saveTpl(); put(TDAY_KEY, tplDays); drawTpl();
+  } else if (wd) {
+    if (tplDays[wd] === name) delete tplDays[wd]; else tplDays[wd] = name;
+    put(TDAY_KEY, tplDays); drawTpl();
+  }
+});
+
+// 読み込んだデータは信用せず、形を確かめてから使う
+function clean(a) {
+  return Array.isArray(a) ? a.filter(x => x && typeof x.title === "string" && Number.isInteger(x.start) && Number.isInteger(x.end)
+      && 0 <= x.start && x.start < x.end && x.end <= 1440)
+    .map(x => ({ id: newId(), title: x.title.slice(0, 100), start: x.start, end: x.end,
+      color: /^#[0-9a-f]{6}$/i.test(x.color) ? x.color : PALETTE[0], done: x.done === true,
+      note: typeof x.note === "string" ? x.note.slice(0, 200) : "" })) : [];
+}
+$("bkCopy").addEventListener("click", () => {
+  save();
+  settings.lastBackup = today; put(SET_KEY, settings);
+  const txt = JSON.stringify({ days, templates, notes, todos, tplDays, game, habits, archive, moods, settings });
+  navigator.clipboard.writeText(txt)
+    .then(() => menuMsg("コピーしました。メモなどに貼り付けて保存してください"))
+    .catch(() => { $("bkText").value = txt; $("bkText").select(); menuMsg("自動でコピーできませんでした。下の欄の文字を全部選んでコピーしてください"); });
+});
+$("bkLoad").addEventListener("click", () => {
+  let d;
+  try { d = JSON.parse($("bkText").value); } catch { return menuMsg("データの形式が正しくありません"); }
+  if (!d || typeof d.days !== "object") return menuMsg("データの形式が正しくありません");
+  let n = 0;
+  for (const k of Object.keys(d.days)) if (/^\d{4}-\d{2}-\d{2}$/.test(k)) { const a = clean(d.days[k]); if (a.length) { days[k] = a; n++; } }
+  for (const t of Object.keys(d.templates || {})) { const a = clean(d.templates[t]); if (a.length) templates[t] = a.map(({ title, start, end, color, note }) => ({ title, start, end, color, note })); }
+  for (const k of Object.keys(d.notes || {})) if (/^\d{4}-\d{2}-\d{2}$/.test(k) && typeof d.notes[k] === "string") notes[k] = d.notes[k].slice(0, 5000);
+  if (Array.isArray(d.todos)) for (const t of d.todos) if (t && typeof t.title === "string" && !todos.some(x => x.title === t.title)) todos.push({ id: newId(), title: t.title.slice(0, 100) });
+  for (const w of Object.keys(d.tplDays || {})) if (/^[0-6]$/.test(w) && templates[d.tplDays[w]]) tplDays[w] = d.tplDays[w];
+  if (d.game && Number.isInteger(d.game.xp) && d.game.xp > game.xp) { // XP が多いほうを残す
+    const g = d.game, dates = a => Array.isArray(a) ? a.filter(k => /^\d{4}-\d{2}-\d{2}$/.test(k)) : [];
+    game = { ...game, mCount: Number(g.mCount) || 0, xp: g.xp, good: dates(g.good), perfect: dates(g.perfect), todoDone: Number(g.todoDone) || 0, timers: Number(g.timers) || 0, early: g.early === true, badges: {} };
+    for (const [id] of BADGES) if (g.badges && /^\d{4}-\d{2}-\d{2}$/.test(g.badges[id])) game.badges[id] = g.badges[id];
+    saveGame();
+  }
+  if (Array.isArray(d.habits)) for (const h of d.habits) if (h && typeof h.title === "string" && !habits.some(x => x.title === h.title))
+    habits.push({ id: newId(), title: h.title.slice(0, 100), log: Array.isArray(h.log) ? h.log.filter(k => /^\d{4}-\d{2}-\d{2}$/.test(k)) : [] });
+  saveHabits();
+  for (const k of Object.keys(d.archive || {})) {
+    const r = d.archive[k];
+    if (/^\d{4}-\d{2}-\d{2}$/.test(k) && Array.isArray(r) && r.length >= 3 && r.slice(0, 3).every(Number.isInteger) && !archive[k])
+      archive[k] = r.slice(0, 3).concat(Array.isArray(r[3]) && r[3].length === 8 && r[3].every(Number.isInteger) ? [r[3]] : []);
+  }
+  put(ARC_KEY, archive);
+  for (const k of Object.keys(d.moods || {})) if (/^\d{4}-\d{2}-\d{2}$/.test(k) && [1, 2, 3, 4, 5].includes(d.moods[k])) moods[k] = d.moods[k];
+  put(MOOD_KEY, moods);
+  const ds = d.settings || {};
+  if (Array.isArray(ds.cats) && ds.cats.length === 8 && ds.cats.every(x => typeof x === "string")) settings.cats = ds.cats.map(x => x.slice(0, 10));
+  if (Array.isArray(ds.goals) && ds.goals.length === 8 && ds.goals.every(Number.isInteger)) settings.goals = ds.goals.map(x => Math.max(0, Math.min(100, x)));
+  put(SET_KEY, settings); drawColors();
+  pruneNotes(); put(TODO_KEY, todos); put(TDAY_KEY, tplDays);
+  try { localStorage.setItem(KEY, JSON.stringify(days)); } catch {}
+  saveTpl();
+  days = load(); // 7日より古い日はここで消える
+  $("bkText").value = "";
+  drawTpl(); show(cur);
+  menuMsg(`読み込みました（${n}日分）`);
+});

@@ -1,0 +1,100 @@
+// 分刻み予定表：毎日の習慣・やること・この日のメモ
+// ※ ファイルは index.html に書いた順に読み込まれ、すべてのファイルで変数と関数を共有します。
+"use strict";
+
+// ===== 毎日の習慣 =====
+let sureDel = null; // 削除ボタンを1回押した習慣の id（もう1回で削除）
+function drawDot() {
+  const n = habits.filter(h => !h.log.includes(today)).length + todos.length;
+  $("habitDot").textContent = n || "";
+}
+function drawHabits() {
+  const n = habits.filter(h => h.log.includes(today)).length;
+  $("habitCount").textContent = habits.length ? `今日 ${n}/${habits.length}` : "";
+  $("habitList").innerHTML = habits.map(h => {
+    const st = hStreak(h);
+    return `<li><label class="chk"><input type="checkbox" data-h="${h.id}" ${h.log.includes(today) ? "checked" : ""} aria-label="今日やった"></label>
+      <span class="n">${esc(h.title)}</span><span class="r">${st ? st + "日連続" : ""}</span>
+      <button class="x ${sureDel === h.id ? "sure" : ""}" data-hdel="${h.id}">${sureDel === h.id ? "削除する" : "×"}</button></li>`;
+  }).join("") || `<li class="sub" style="border:0">毎日続けたいことを追加しましょう（今日の分をチェックします）</li>`;
+}
+$("habitForm").addEventListener("submit", e => {
+  e.preventDefault();
+  const t = $("habitIn").value.trim();
+  if (!t) return;
+  habits.push({ id: newId(), title: t.slice(0, 100), log: [] });
+  saveHabits();
+  $("habitIn").value = "";
+  drawHabits();
+});
+$("habitList").addEventListener("click", e => {
+  const { h, hdel } = e.target.dataset;
+  if (h) {
+    const hb = habits.find(x => x.id === Number(h));
+    if (e.target.checked) { hb.log.push(today); saveHabits(); gain(3, e.target); }
+    else { hb.log = hb.log.filter(k => k !== today); saveHabits(); gain(-3); }
+    refresh();
+  } else if (hdel) {
+    const id = Number(hdel);
+    if (sureDel === id) { habits = habits.filter(x => x.id !== id); sureDel = null; saveHabits(); }
+    else sureDel = id;
+    drawHabits();
+  }
+});
+
+// ===== やること（時間未定） =====
+// 開始 s から len 分あいている最初の時刻を探す（見つからなければ null）
+function firstGap(s, len) {
+  for (const it of items) {
+    if (it.end <= s) continue;
+    if (it.start >= s + len) break;
+    s = it.end;
+  }
+  return s + len <= 1440 ? s : null;
+}
+function drawTodo() {
+  $("todoCount").textContent = todos.length ? todos.length + "件" : "";
+  $("todoList").innerHTML = todos.map(t => `<li><span class="n">${esc(t.title)}</span>
+    <button data-plan="${t.id}">時間を決める</button>
+    <button data-tdone="${t.id}" aria-label="完了">✓</button></li>`).join("");
+}
+$("todoForm").addEventListener("submit", e => {
+  e.preventDefault();
+  const t = $("todoIn").value.trim();
+  if (!t) return;
+  todos.push({ id: newId(), title: t });
+  put(TODO_KEY, todos);
+  $("todoIn").value = "";
+  drawTodo();
+});
+$("todoList").addEventListener("click", e => {
+  const { plan, tdone } = e.target.dataset;
+  if (tdone) {
+    const t = todos.find(x => x.id === Number(tdone));
+    todos = todos.filter(x => x !== t); put(TODO_KEY, todos); drawTodo();
+    toast(`「${t.title}」を完了にしました`, false);
+    game.todoDone++; stat().todos = (stat().todos || 0) + 1; gain(5, e.target); refresh();
+  } else if (plan) {
+    const t = todos.find(x => x.id === Number(plan));
+    const base = cur === today ? Math.ceil(nowMin() / 5) * 5 : 540;
+    const len = H[t.title] ? H[t.title].len : 30;
+    const s = firstGap(base, len) ?? firstGap(0, 5) ?? 0;
+    openSheet(null, s);
+    planTodo = t.id;
+    $("title").value = t.title;
+    $("title").dispatchEvent(new Event("input")); // 名前の候補から色と長さを入れる
+  }
+});
+
+// ===== この日のメモ =====
+function drawNote() {
+  if (document.activeElement !== $("note")) $("note").value = notes[cur] || "";
+  $("noteState").textContent = "";
+}
+$("note").addEventListener("input", () => {
+  const v = $("note").value;
+  if (v.trim()) notes[cur] = v; else delete notes[cur];
+  put(NOTE_KEY, notes);
+  $("noteState").textContent = "保存しました";
+  if (cur === today) { checkMissions(); drawGame(); drawMissions(); }
+});
