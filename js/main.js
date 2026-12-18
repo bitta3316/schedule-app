@@ -17,6 +17,13 @@ setInterval(() => {
   checkAlerts();
 }, 15000);
 
+// ログインボーナス：その日はじめて開いたら +5 XP
+// （最初に画面を描く前に足しておく。あとから描き直すと、そのときのタップが効かなくなるため）
+if (game.login !== today) {
+  game.login = today;
+  game.xp += 5; game.daily[today] = (game.daily[today] || 0) + 5; saveGame();
+  setTimeout(() => toast("ログインボーナス +5 XP", false), 800);
+}
 show(today);
 // バックアップを2週間していなければ、週に1回まで知らせる
 if (Object.keys(archive).length >= 3 && (settings.lastBackup || "") < shift(today, -14) && get("schedule-bkremind", "") < shift(today, -6)) {

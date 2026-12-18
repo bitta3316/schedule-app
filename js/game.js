@@ -90,6 +90,7 @@ function onCheck(box) {
     if (cur === today) it.doneAt = nowMin();
     it.xp = x;
     if (it.start < 360) game.early = true;
+    ding(); navigator.vibrate?.(15);
     gain(x, box);
   } else if (!it.done && it.xp) {
     gain(-it.xp);

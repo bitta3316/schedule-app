@@ -15,6 +15,7 @@ function drawTpl() {
   const names = Object.keys(templates);
   $("tplList").innerHTML = names.length ? names.map(n => `<li><span class="n">${esc(n)}（${templates[n].length}件）</span>
     <button type="button" data-apply="${esc(n)}">この日に入れる</button>
+    <button type="button" data-tsend="${esc(n)}">送る</button>
     <button type="button" class="del" data-tdel="${esc(n)}">削除</button>
     <div class="wdays">${[...WEEK].map((w, i) => `<button type="button" data-wd="${i}" data-name="${esc(n)}" aria-pressed="${tplDays[i] === n}">${w}</button>`).join("")}</div></li>`).join("")
     : `<li class="sub" style="display:block;border:0">まだありません</li>`;
@@ -34,7 +35,14 @@ $("tplSave").addEventListener("click", () => {
 });
 $("tplList").addEventListener("click", e => {
   const { apply, tdel } = e.target.dataset;
-  const { wd, name } = e.target.dataset;
+  const { wd, name, tsend } = e.target.dataset;
+  if (tsend) {
+    // 「まとめて入力」でそのまま読める形の文にする
+    const text = templates[tsend].map(x => `${toHHMM(x.start)}-${toHHMM(x.end)} ${x.title}`).join("\n");
+    if (navigator.share) navigator.share({ title: tsend, text }).catch(() => {});
+    else navigator.clipboard.writeText(text).then(() => menuMsg(`「${tsend}」を文字でコピーしました。相手は「まとめて入力」に貼り付けると使えます`)).catch(() => menuMsg("コピーできませんでした"));
+    return;
+  }
   if (apply) { $("menu").close(); applyTpl(apply); }
   else if (tdel) {
     delete templates[tdel];

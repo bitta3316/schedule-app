@@ -42,6 +42,18 @@ function tmTick() {
     tmTick();
   }
 }
+// 完了したときの短い音（2つの音を続けて鳴らす）
+function ding() {
+  if (!settings.sound || !ac) return;
+  try {
+    [660, 990].forEach((f, i) => {
+      const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + i * 0.09;
+      o.type = "triangle"; o.frequency.value = f; o.connect(g); g.connect(ac.destination);
+      g.gain.setValueAtTime(0.2, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
+      o.start(t); o.stop(t + 0.2);
+    });
+  } catch {}
+}
 function beep() {
   try {
     for (let i = 0; i < 3; i++) {

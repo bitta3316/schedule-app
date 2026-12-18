@@ -41,7 +41,11 @@ function drawHead() {
 }
 
 // 初めて使う人か（予定・テンプレート・XP がどれもない）
-function isFirst() { return !Object.keys(days).length && !Object.keys(templates).length && game.xp === 0; }
+// （XP ではなく「予定を立てたことがあるか」で判断する。ログインボーナスで XP は最初から増えるため）
+function isFirst() {
+  return !Object.keys(days).length && !Object.keys(templates).length && !habits.length && !todos.length
+    && !Object.values(archive).some(r => r[1] > 0);
+}
 function welcomeHtml() {
   return `<div class="welcome"><b>はじめまして！</b><br>
       分刻みで1日の予定を立てて、終わったらチェックしていくアプリです。完了するたびに XP がたまり、レベルや木が育ちます。<br>
@@ -87,6 +91,7 @@ function drawNow() {
       <div class="big3"><div><b>${done}/${items.length}</b><span class="sub">完了</span></div>
         <div><b>+${game.daily[today] || 0}</b><span class="sub">XP</span></div>
         <div><b>${got}/3</b><span class="sub">ミッション</span></div></div>
+      <div class="sub">時間内に完了：${items.filter(x => x.done && x.ontime).length}/${items.length}（見積もりの正確さの目安）</div>
       ${moods[today] ? "" : `<div class="sub">下の「この日の満足度」も付けておきましょう（+5 XP）</div>`}
       <div class="nowacts"><button id="toTomorrow" style="flex:1">明日の予定を立てる ▶</button></div></div>`;
   }

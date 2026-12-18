@@ -18,7 +18,8 @@ const { chromium, devices } = require('playwright');
   
   await p.click('#repClose');
   await p.waitForTimeout(1500); // 保存が反映されるのを待ってから読み込み直す
-  await p.reload(); await p.waitForTimeout(1000); console.log('reopen auto:', await p.isVisible('#report'));
+  await p.reload(); await p.waitForTimeout(1000); const reopened = await p.isVisible('#report'); console.log('reopen auto:', reopened);
+  if (reopened) console.log('診断:', await p.evaluate(() => JSON.stringify({ report: localStorage.getItem('schedule-report'), seeded: localStorage.getItem('seeded'), today, week: weekStart(), login: game.login, xp: game.xp, now: new Date().toString() })));
   // 1日のまとめ（予定はすべて過去）
   const add=async(t,s,e)=>{await p.click('#fab');await p.fill('#title',t);await p.fill('#start',s);await p.fill('#end',e);await p.click('.save');};
   await add('a','08:00','09:00'); await add('b','10:00','11:00'); await p.click('[data-chk]');
