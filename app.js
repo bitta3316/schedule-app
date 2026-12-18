@@ -48,7 +48,7 @@ pruneNotes();
 // ===== ゲームの状態 =====
 const GAME_KEY = "schedule-game";
 let game = Object.assign({ xp: 0, good: [], perfect: [], badges: {}, daily: {}, todoDone: 0, timers: 0, early: false,
-  stats: {}, mset: {}, missions: {}, mCount: 0, goalDone: {}, goalCount: 0 }, get(GAME_KEY, {}));
+  stats: {}, mset: {}, missions: {}, mCount: 0, goalDone: {}, goalCount: 0, tickets: 0, ticketDay: "" }, get(GAME_KEY, {}));
 // stats：日ごとの回数 { "2026-12-18": { timers, todos } }
 // mset：日ごとのミッション { 日付: [id, id, id] }　missions：クリア済み { 日付: [id] }
 const HABIT_KEY = "schedule-habits";
@@ -141,6 +141,12 @@ function checkMissions() {
       toast(`ミッションクリア：${label.replace("（%）", "")} +${xp} XP`, false);
       gain(xp);
     }
+  }
+  // 3つ全部クリアした日は、おやすみ券を1枚（2枚まで）
+  if (got.length >= 3 && game.ticketDay !== today) {
+    game.ticketDay = today;
+    if (game.tickets < 2) { game.tickets++; setTimeout(() => toast("おやすみ券をもらいました（休んだ日の連続記録を守ります）", false), 1500); }
+    saveGame();
   }
 }
 function drawMissions() {
@@ -258,6 +264,13 @@ function drawNow() {
   html += nx ? `<div class="sub" style="margin-top:8px">次：<b style="font-size:15px;color:var(--ink)">${esc(nx.title)}</b> ${toHHMM(nx.start)}〜（あと ${dur(nx.start - n)}）</div>`
              : `<div class="sub" style="margin-top:8px">このあとの予定はありません</div>`;
   html += `<div class="nowacts"><button id="tmOpen">⏱ 集中タイマー <span id="tmBadge" hidden></span></button></div>`;
+  if (!c) { // 今は予定がない → よく使う名前で「今から始める」
+    const cnt = {};
+    for (const k of Object.keys(days)) for (const x of days[k]) cnt[x.title] = (cnt[x.title] || 0) + 1;
+    const top = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a]).slice(0, 4);
+    if (top.length) html += `<div class="sub" style="margin-top:10px">今から始める</div>
+      <div class="chips">${top.map(t => `<button data-now="${esc(t)}">${esc(t)}</button>`).join("")}<button data-now="">ほか…</button></div>`;
+  }
   // 今日の予定が全部終わったら、1日のまとめを出す
   if (items.length && !c && !nx) {
     const done = items.filter(x => x.done).length, got = (game.missions[today] || []).length;
@@ -519,8 +532,9 @@ $("toastBtn").addEventListener("click", () => {
 
 // ===== リストと円グラフの操作 =====
 $("nowBox").addEventListener("click", e => {
-  const t = e.target.closest("[data-start],[data-bulk],[data-new]");
+  const t = e.target.closest("[data-start],[data-bulk],[data-new],[data-now]");
   if (!t) return;
+  if (t.dataset.now !== undefined) return startNow(t.dataset.now);
   if (t.dataset.start) { addPreset(t.dataset.start); applyTpl(t.dataset.start); }
   else if (t.dataset.bulk !== undefined) openBulk();
   else openSheet(null);
@@ -540,7 +554,7 @@ $("list").addEventListener("click", e => {
 });
 $("chart").addEventListener("click", e => {
   const p = e.target.closest("[data-id]");
-  if (!p) return;
+  if (!p) return addAtChart(e);
   const li = document.querySelector(`[data-li="${p.dataset.id}"]`);
   li.scrollIntoView({ behavior: "smooth", block: "center" });
   li.classList.remove("flash"); void li.offsetWidth; li.classList.add("flash");
@@ -695,7 +709,7 @@ function drawGame() {
   const l = lvl(game.xp), a = lvXp(l), b = lvXp(l + 1), st = streak();
   $("lv").textContent = "Lv." + l;
   $("lvName").textContent = lvTitle(l);
-  $("streak").textContent = st ? `${st}日連続` : "";
+  $("streak").textContent = (st ? `${st}日連続` : "") + (game.tickets ? `・券${game.tickets}` : "");
   $("xpBar").style.width = (game.xp - a) / (b - a) * 100 + "%";
   $("xpText").textContent = `次のレベルまで ${b - game.xp} XP・今日 +${game.daily[today] || 0} XP`;
   $("badgeBtn").textContent = `バッジ ${Object.keys(game.badges).length}/${BADGES.length}`;
@@ -1272,6 +1286,35 @@ $("cal").addEventListener("click", e => {
 // どのフォームも、送信でページを読み込み直さない（Enter キー対策）
 document.addEventListener("submit", e => e.preventDefault());
 
+// 今から始める：今（5分単位で切り捨て）から、前回と同じ長さで入れる（次の予定の手前まで）
+function startNow(title) {
+  const n = nowMin();
+  // 5分単位で切り捨て。ただし、もう終わった予定の終わりより前にはしない（重なり防止）
+  const s = Math.max(Math.floor(n / 5) * 5, ...items.filter(x => x.start <= n).map(x => x.end));
+  if (!title) return openSheet(null, s);
+  const h = history()[title] || { color: PALETTE[0], len: 30 };
+  const nx = items.find(x => x.start > s);
+  const e = Math.min(s + h.len, nx ? nx.start : 1440);
+  if (e <= s) return toast("すぐ後に予定があるので入れられません", false);
+  snap();
+  items.push({ id: newId(), title, start: s, end: e, color: h.color, note: "", done: false });
+  render();
+  toast(`「${title}」を ${toHHMM(s)}〜${toHHMM(e)} で始めました`);
+}
+
+// 円グラフの空いているところ → その時刻（15分単位）で追加
+function addAtChart(e) {
+  const r = $("chart").getBoundingClientRect(), k = 228 / r.width; // 画面の座標 → viewBox の座標
+  const dx = (e.clientX - r.left) * k - 14 - 100, dy = (e.clientY - r.top) * k - 14 - 100;
+  const d = Math.hypot(dx, dy);
+  if (d < 55 || d > 104) return; // 輪の上だけ
+  let a = Math.atan2(dy, dx) + Math.PI / 2; // 真上を 0 にする
+  if (a < 0) a += Math.PI * 2;
+  const m = Math.floor(a / (Math.PI * 2) * 1440 / 15) * 15;
+  const inside = items.find(it => it.start <= m && m < it.end);
+  openSheet(null, inside ? inside.end : m);
+}
+
 // ===== 日付の切り替え =====
 $("prev").addEventListener("click", () => show(shift(cur, -1)));
 $("next").addEventListener("click", () => show(shift(cur, 1)));
@@ -1292,6 +1335,14 @@ show(today);
 if (Object.keys(archive).length >= 3 && (settings.lastBackup || "") < shift(today, -14) && get("schedule-bkremind", "") < shift(today, -6)) {
   put("schedule-bkremind", today);
   setTimeout(() => toast("しばらくバックアップしていません（☰ → バックアップ）", false), 2500);
+}
+// 昨日の達成率が足りず、おととい以前は続いていたなら、おやすみ券で連続記録を守る
+{
+  const y = shift(today, -1);
+  if (game.tickets > 0 && !game.good.includes(y) && game.good.includes(shift(y, -1))) {
+    game.tickets--; game.good.push(y); saveGame(); refresh();
+    setTimeout(() => toast(`おやすみ券を使って、${dayLabel(y)}の連続記録を守りました`, false), 1200);
+  }
 }
 if (get("schedule-report", "") !== weekStart()) {
   put("schedule-report", weekStart());
