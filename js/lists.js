@@ -16,8 +16,10 @@ function drawHabits() {
     return `<li><label class="chk"><input type="checkbox" data-h="${h.id}" ${h.log.includes(today) ? "checked" : ""} aria-label="今日やった"></label>
       <span class="n">${esc(h.title)}</span><span class="r">${st ? st + "日連続" : ""}</span>
       <button class="x ${sureDel === h.id ? "sure" : ""}" data-hdel="${h.id}">${sureDel === h.id ? "削除する" : "×"}</button></li>`;
-  }).join("") || `<li class="sub" style="border:0">毎日続けたいことを追加しましょう（今日の分をチェックします）</li>`;
+  }).join("") || `<li class="sub" style="border:0;display:block">毎日続けたいことを追加しましょう（今日の分をチェックします）。例をタップで追加：
+    <div class="chips" style="margin-top:6px">${HABIT_EX.map(t => `<button data-hex="${t}">＋ ${t}</button>`).join("")}</div></li>`;
 }
+const HABIT_EX = ["水を飲む", "ストレッチ", "読書10分", "日記", "12時までに寝る"];
 $("habitForm").addEventListener("submit", e => {
   e.preventDefault();
   const t = $("habitIn").value.trim();
@@ -28,7 +30,8 @@ $("habitForm").addEventListener("submit", e => {
   drawHabits();
 });
 $("habitList").addEventListener("click", e => {
-  const { h, hdel } = e.target.dataset;
+  const { h, hdel, hex } = e.target.dataset;
+  if (hex) { $("habitIn").value = hex; $("habitForm").requestSubmit(); return; }
   if (h) {
     const hb = habits.find(x => x.id === Number(h));
     if (e.target.checked) { hb.log.push(today); saveHabits(); gain(3, e.target); }

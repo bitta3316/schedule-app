@@ -111,9 +111,10 @@ input[type=text], input[type=time] { width: 100%; font-size: 16px; padding: 10px
 .times { display: grid; grid-template-columns: minmax(0,1fr) auto minmax(0,1fr); gap: 8px; align-items: center; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chips button { min-height: 36px; font-size: 14px; border-radius: 18px; }
-.colors { display: flex; flex-wrap: wrap; gap: 10px; }
-.colors button { width: 36px; height: 36px; min-height: 36px; border-radius: 50%; padding: 0; }
-.colors button[aria-pressed=true] { outline: 3px solid var(--ink); outline-offset: 2px; }
+.colors { display: flex; flex-wrap: wrap; gap: 6px; }
+.colors button { min-height: 34px; border-radius: 17px; padding: 0 10px 0 6px; font-size: 13px; display: inline-flex; align-items: center; gap: 5px; }
+.colors i { width: 18px; height: 18px; border-radius: 50%; pointer-events: none; }
+.colors button[aria-pressed=true] { outline: 2px solid var(--ink); outline-offset: 1px; font-weight: 700; }
 .acts { display: flex; gap: 8px; }
 .acts .save { flex: 1; background: var(--pri); color: #fff; font-weight: 700; }
 .acts .del { background: none; color: var(--red); }

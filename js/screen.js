@@ -265,7 +265,8 @@ function openSheet(it, start) {
 
 $("lens").innerHTML = LENGTHS.map(m => `<button type="button" data-len="${m}">${dur(m)}</button>`).join("");
 function drawColors() {
-  $("colors").innerHTML = PALETTE.map((c, i) => `<button type="button" data-c="${c}" style="background:${c}" aria-label="${esc(settings.cats[i])}"></button>`).join("");
+  // 色とカテゴリ名を並べて、どの色が何のカテゴリか分かるようにする
+  $("colors").innerHTML = PALETTE.map((c, i) => `<button type="button" data-c="${c}"><i style="background:${c}"></i>${esc(settings.cats[i])}</button>`).join("");
 }
 drawColors();
 
