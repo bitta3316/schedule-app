@@ -11,8 +11,8 @@ setTimeout(() => { for (const k of Object.keys(days)) archiveDay(k); drawCal(); 
 function archiveDay(k) {
   if (k > today) return;
   const a = days[k] || [], xp = game.daily[k] || 0;
-  // [完了数, 予定数, XP, カテゴリごとの完了した分数（8個）]
-  const cm = Array(8).fill(0);
+  // [完了数, 予定数, XP, カテゴリごとの完了した分数（PALETTE と同じ数）]
+  const cm = Array(PALETTE.length).fill(0);
   for (const it of a) if (it.done) cm[catOf(it)] += it.end - it.start;
   if (a.length || xp) archive[k] = [a.filter(x => x.done).length, a.length, xp, cm];
   else if (k >= shift(today, -(KEEP_DAYS - 1))) delete archive[k]; // 7日以内で空になった日は消す

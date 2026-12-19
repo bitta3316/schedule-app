@@ -92,14 +92,14 @@ $("bkLoad").addEventListener("click", () => {
   for (const k of Object.keys(d.archive || {})) {
     const r = d.archive[k];
     if (/^\d{4}-\d{2}-\d{2}$/.test(k) && Array.isArray(r) && r.length >= 3 && r.slice(0, 3).every(Number.isInteger) && !archive[k])
-      archive[k] = r.slice(0, 3).concat(Array.isArray(r[3]) && r[3].length === 8 && r[3].every(Number.isInteger) ? [r[3]] : []);
+      archive[k] = r.slice(0, 3).concat(Array.isArray(r[3]) && r[3].length <= PALETTE.length && r[3].every(Number.isInteger) ? [r[3]] : []);
   }
   put(ARC_KEY, archive);
   for (const k of Object.keys(d.moods || {})) if (/^\d{4}-\d{2}-\d{2}$/.test(k) && [1, 2, 3, 4, 5].includes(d.moods[k])) moods[k] = d.moods[k];
   put(MOOD_KEY, moods);
   const ds = d.settings || {};
-  if (Array.isArray(ds.cats) && ds.cats.length === 8 && ds.cats.every(x => typeof x === "string")) settings.cats = ds.cats.map(x => x.slice(0, 10));
-  if (Array.isArray(ds.goals) && ds.goals.length === 8 && ds.goals.every(Number.isInteger)) settings.goals = ds.goals.map(x => Math.max(0, Math.min(100, x)));
+  if (Array.isArray(ds.cats) && ds.cats.length <= PALETTE.length && ds.cats.every(x => typeof x === "string")) ds.cats.forEach((x, i) => settings.cats[i] = x.slice(0, 10));
+  if (Array.isArray(ds.goals) && ds.goals.length <= PALETTE.length && ds.goals.every(Number.isInteger)) ds.goals.forEach((x, i) => settings.goals[i] = Math.max(0, Math.min(100, x)));
   put(SET_KEY, settings); drawColors();
   pruneNotes(); put(TODO_KEY, todos); put(TDAY_KEY, tplDays);
   try { localStorage.setItem(KEY, JSON.stringify(days)); } catch {}

@@ -9,7 +9,7 @@ const KEY = "schedule-days";
 const OLD_KEY = "schedule-items"; // 最初の版の保存場所
 const TPL_KEY = "schedule-templates"; // テンプレート：{ "平日": [{title,start,end,color}, ...] }
 const KEEP_DAYS = 7;              // 今日を含めて残す日数
-const PALETTE = ["#2f6fec", "#e5484d", "#f08c00", "#2b9a66", "#8e4ec6", "#0b9ab5", "#d6409f", "#6b7280"];
+const PALETTE = ["#2f6fec", "#e5484d", "#f08c00", "#2b9a66", "#8e4ec6", "#0b9ab5", "#d6409f", "#6b7280", "#34418e", "#a0612b"]; // 9番目以降はあとから追加（前の番号は変えない）
 const LENGTHS = [15, 30, 45, 60, 90, 120]; // 長さボタン（分）
 const WEEK = "日月火水木金土";
 
@@ -164,9 +164,12 @@ function drawMissions() {
 const THEMES = [["青", 1, "#2f6fec"], ["緑", 3, "#2b9a66"], ["オレンジ", 5, "#e8590c"], ["紫", 8, "#7048e8"], ["ピンク", 12, "#d6336c"], ["黒", 16, "#212529"]];
 const SET_KEY = "schedule-settings";
 let settings = Object.assign({ alerts: true, sound: true, theme: "#2f6fec", pre: 0,
-  cats: ["勉強", "大事なこと", "食事", "運動", "趣味", "身の回り", "遊び", "その他"], // PALETTE と同じ順番
-  goals: [0, 0, 0, 0, 0, 0, 0, 0] // 週の目標（時間）
+  cats: ["勉強", "大事なこと", "食事", "運動", "趣味", "身の回り", "遊び", "その他", "睡眠", "バイト"], // PALETTE と同じ順番
+  goals: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0] // 週の目標（時間）
 }, get(SET_KEY, {}));
+// 前の版で保存した設定（8個）に、増えたカテゴリを足す
+for (const [k, d] of [["cats", ["睡眠", "バイト"]], ["goals", [0, 0]]])
+  while (settings[k].length < PALETTE.length) settings[k].push(d[settings[k].length - 8]);
 const MOOD_KEY = "schedule-moods";
 let moods = get(MOOD_KEY, {}); // { "2026-12-18": 4 }
 // 予定の色 → カテゴリ番号（パレットにない色は「その他」）

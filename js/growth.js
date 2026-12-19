@@ -15,7 +15,7 @@ $("tabs").addEventListener("click", e => { const b = e.target.closest("[data-t]"
 
 // ===== カテゴリ別の時間と週の目標 =====
 function weekMinutes() {
-  const m = Array(8).fill(0);
+  const m = Array(PALETTE.length).fill(0);
   for (let k = weekStart(); k <= today; k = shift(k, 1))
     for (const it of days[k] || []) if (it.done) m[catOf(it)] += it.end - it.start;
   return m;
@@ -76,7 +76,7 @@ $("catEdit").addEventListener("change", e => {
 
 // ===== 先週のまとめ =====
 function weekSum(ws) {
-  const s = { done: 0, total: 0, xp: 0, days: 0, cm: Array(8).fill(0), best: null, moods: [] };
+  const s = { done: 0, total: 0, xp: 0, days: 0, cm: Array(PALETTE.length).fill(0), best: null, moods: [] };
   for (let i = 0; i < 7; i++) {
     const k = shift(ws, i), r = archive[k];
     if (moods[k]) s.moods.push(moods[k]);
