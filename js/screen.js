@@ -212,7 +212,7 @@ function drawWeek() {
 function history() {
   const h = {};
   for (const n of Object.keys(templates)) for (const x of templates[n]) h[x.title] = { color: x.color, len: x.end - x.start };
-  for (const k of Object.keys(days).sort()) for (const x of days[k]) h[x.title] = { color: x.color, len: x.end - x.start };
+  for (const k of Object.keys(days).sort()) for (const x of days[k]) h[x.title] = { color: x.color, len: x.end - x.start, n: (h[x.title]?.n || 0) + 1 };
   return h;
 }
 let H = {};
@@ -233,6 +233,10 @@ function openSheet(it, start) {
   $("fitBtn").hidden = !(it && it.as != null && it.doneAt != null && it.doneAt > it.as);
   H = history();
   $("hist").innerHTML = Object.keys(H).map(t => `<option value="${esc(t)}">`).join("");
+  // よく使う予定（使った回数の多い順に6つ）：タップで名前・色・長さが入る
+  const fav = Object.keys(H).filter(t => H[t].n).sort((a, b) => H[b].n - H[a].n).slice(0, 6);
+  $("favs").hidden = !!it || !fav.length;
+  $("favs").innerHTML = fav.map(t => `<button type="button" data-fav="${esc(t)}"><span class="dot" style="background:${H[t].color}"></span>${esc(t)}</button>`).join("");
   $("msg").textContent = "";
   let s, e;
   if (it) { s = it.start; e = it.end; }
@@ -272,6 +276,13 @@ $("title").addEventListener("input", () => {
   if (editId || !h || !$("start").value) return;
   pickColor(h.color);
   $("end").value = toInput(Math.min(toMin($("start").value) + h.len, 1440));
+});
+
+$("favs").addEventListener("click", e => {
+  const b = e.target.closest("[data-fav]");
+  if (!b) return;
+  $("title").value = b.dataset.fav;
+  $("title").dispatchEvent(new Event("input"));
 });
 
 // 複製：同じ長さで、この予定のすぐ後に入れる

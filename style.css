@@ -188,3 +188,6 @@ textarea { width: 100%; min-height: 80px; font-family: inherit; font-size: 16px;
 #toast { width: max-content; }
 #toast button { white-space: nowrap; flex: none; background: none; color: #8ab4ff; font-weight: 700; }
 @media (prefers-reduced-motion: reduce) { li.flash { animation: none; } }
+.favs { margin: 6px 0; }
+.favs .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; }
+.favs[hidden] { display: none; }
