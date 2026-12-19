@@ -80,6 +80,13 @@ function checkBadges() {
   toast("バッジ獲得：" + got.map(b => b[1]).join("、"), false);
   confetti();
 }
+// it から開始時刻を前へさかのぼって、時間内に完了した予定がいくつ続いているか
+function combo(it) {
+  const before = items.filter(x => x.start <= it.start).sort((a, b) => b.start - a.start);
+  let c = 0;
+  for (const x of before) { if (x === it || (x.done && x.ontime)) c++; else break; }
+  return c;
+}
 // チェックを付けた／外したとき
 function onCheck(box) {
   const it = items.find(x => x.id === Number(box.dataset.chk));
@@ -88,6 +95,15 @@ function onCheck(box) {
     let x = Math.max(1, Math.round((it.end - it.start) / 5));
     if (cur === today && nowMin() <= it.end + 10) { x = Math.round(x * 1.5); it.ontime = true; } // 時間内ボーナス
     if (cur === today) it.doneAt = nowMin();
+    // コンボ：時間内の完了が開始順に続いた数。2つ目から +2, +4 …（最大 +10）
+    const c = it.ontime ? combo(it) : 0;
+    if (c >= 2) {
+      const bonus = Math.min(10, (c - 1) * 2);
+      x += bonus;
+      game.maxCombo = Math.max(game.maxCombo || 0, c);
+      const r = box.getBoundingClientRect();
+      floatText(`コンボ ×${c}！`, r.left + 40, r.top - 24);
+    }
     it.xp = x;
     if (it.start < 360) game.early = true;
     ding(); navigator.vibrate?.(15);
