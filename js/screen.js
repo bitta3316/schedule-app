@@ -324,6 +324,18 @@ $("colors").addEventListener("click", e => { if (e.target.dataset.c) { pickColor
 $("cancel").addEventListener("click", () => $("dlg").close());
 $("dlg").addEventListener("click", e => { if (e.target === $("dlg")) $("dlg").close(); }); // 外側をタップで閉じる
 
+// s 以降で、長さ len が入るいちばん早い開始時刻（候補：s と、ほかの予定の終わり）。なければ null
+function freeSlot(s, len) {
+  const others = items.filter(x => x.id !== editId);
+  const cands = [s, ...others.map(x => x.end).filter(t => t > s)].sort((a, b) => a - b);
+  return cands.find(t => t + len <= 1440 && !others.some(x => t < x.end && x.start < t + len)) ?? null;
+}
+$("msg").addEventListener("click", e => {
+  if (e.target.id !== "toFree") return;
+  $("start").value = toInput(Number(e.target.dataset.s));
+  $("end").value = toInput(Number(e.target.dataset.e));
+  $("form").requestSubmit();
+});
 $("form").addEventListener("submit", e => {
   e.preventDefault();
   const title = $("title").value.trim();
@@ -333,7 +345,12 @@ $("form").addEventListener("submit", e => {
   if (!title) { $("msg").textContent = "予定の名前を入れてください"; return; }
   if (en <= s) { $("msg").textContent = "終了は開始より後にしてください"; return; }
   const hit = items.find(it => it.id !== editId && s < it.end && it.start < en);
-  if (hit) { $("msg").textContent = `「${hit.title}」（${toHHMM(hit.start)}〜${toHHMM(hit.end)}）と重なっています`; return; }
+  if (hit) {
+    const f = freeSlot(s, en - s);
+    $("msg").innerHTML = `「${esc(hit.title)}」（${toHHMM(hit.start)}〜${toHHMM(hit.end)}）と重なっています` +
+      (f !== null ? `<br><button type="button" id="toFree" data-s="${f}" data-e="${f + en - s}">空いている ${toHHMM(f)}〜${toHHMM(f + en - s)} に入れる</button>` : "");
+    return;
+  }
   const note = $("itemNote").value.trim().slice(0, 200);
   const ed = editId && items.find(it => it.id === editId);
   if (ed && ed.done && ed.xp) { // 完了済みなら、新しい長さで XP を計算し直して差を反映
