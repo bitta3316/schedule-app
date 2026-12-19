@@ -216,6 +216,7 @@ function history() {
   return h;
 }
 let H = {};
+let colorTouched = false; // 自分で色を選んだら、名前からの推測で上書きしない
 let planTodo = null; // 「時間を決める」で開いたやることの id
 
 // ===== 入力シート =====
@@ -227,6 +228,7 @@ function pickColor(c) {
 function openSheet(it, start) {
   editId = it ? it.id : null;
   planTodo = null;
+  colorTouched = false;
   $("dlgTitle").textContent = it ? "予定を編集" : "予定を追加";
   $("del").hidden = !it;
   $("shiftBox").hidden = !it;
@@ -252,7 +254,7 @@ function openSheet(it, start) {
   $("itemNote").value = it && it.note || "";
   $("start").value = toInput(s);
   $("end").value = toInput(e);
-  pickColor(it ? it.color : PALETTE[items.length % PALETTE.length]);
+  pickColor(it ? it.color : PALETTE[7]); // 名前が決まるまでは「その他」
   $("dlg").showModal();
   if (!it) $("title").focus();
 }
@@ -272,8 +274,10 @@ $("shifts").innerHTML = [-10, -5, 5, 10, 15, 30].map(m => `<button type="button"
 
 // 名前を選んだら、前回の色と長さを入れる（追加のときだけ）
 $("title").addEventListener("input", () => {
-  const h = H[$("title").value.trim()];
-  if (editId || !h || !$("start").value) return;
+  const t = $("title").value.trim(), h = H[t];
+  if (editId) return;
+  if (!h) { if (colorTouched) return; const g = guessCat(t); pickColor(PALETTE[g >= 0 ? g : 7]); return; }
+  if (!$("start").value) return;
   pickColor(h.color);
   $("end").value = toInput(Math.min(toMin($("start").value) + h.len, 1440));
 });
@@ -312,7 +316,7 @@ $("shifts").addEventListener("click", e => {
   render();
   toast(`${later.length}件を${Math.abs(d)}分${d > 0 ? "後ろ" : "前"}にずらしました`);
 });
-$("colors").addEventListener("click", e => { if (e.target.dataset.c) pickColor(e.target.dataset.c); });
+$("colors").addEventListener("click", e => { if (e.target.dataset.c) { pickColor(e.target.dataset.c); colorTouched = true; } });
 $("cancel").addEventListener("click", () => $("dlg").close());
 $("dlg").addEventListener("click", e => { if (e.target === $("dlg")) $("dlg").close(); }); // 外側をタップで閉じる
 

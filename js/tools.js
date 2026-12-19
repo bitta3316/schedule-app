@@ -104,7 +104,8 @@ function bulkItems() {
     if (it.start >= 1440 || it.end <= it.start) r.err = "時刻がおかしい";
     else if (taken.some(x => it.start < x.end && x.start < it.end)) r.err = "ほかの予定と重なる";
     else {
-      it.color = H2[it.title] ? H2[it.title].color : PALETTE[(items.length + taken.length) % PALETTE.length];
+      const g = guessCat(it.title);
+      it.color = H2[it.title] ? H2[it.title].color : PALETTE[g >= 0 ? g : 7];
       taken.push(it);
     }
   }

@@ -94,7 +94,8 @@ function onCheck(box) {
   if (it.done && cur <= today) { // 未来の日の予定には XP なし
     let x = Math.max(1, Math.round((it.end - it.start) / 5));
     if (cur === today && nowMin() <= it.end + 10) { x = Math.round(x * 1.5); it.ontime = true; } // 時間内ボーナス
-    if (cur === today) it.doneAt = nowMin();
+    // 終わりの記録：「始めた」を押した予定か、終わりから30分以内のチェックだけ（あとでまとめてチェックしたときの時刻は記録しない）
+    if (cur === today && (it.as != null || nowMin() <= it.end + 30)) it.doneAt = nowMin();
     // コンボ：時間内の完了が開始順に続いた数。2つ目から +2, +4 …（最大 +10）
     const c = it.ontime ? combo(it) : 0;
     if (c >= 2) {
