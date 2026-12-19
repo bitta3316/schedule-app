@@ -69,8 +69,40 @@ function gain(n, el) {
     const l = lvl(game.xp), nt = THEMES.find(t => t[1] > before && t[1] <= l);
     toast(`レベルアップ！ Lv.${l}「${lvTitle(l)}」` + (nt ? `・テーマ「${nt[0]}」解放` : ""), false);
     confetti();
+    checkRewards(); saveGame();
   }
   checkBadges();
+}
+// ===== ごほうびの約束：「Lv.○ になったら △△」を自分で決める =====
+function drawReward() {
+  const l = lvl(game.xp), rw = (game.rewards || []).filter(r => !r.got).sort((a, b) => a.lv - b.lv)[0];
+  // 15秒ごとの再描画で、入力中の文字を消さない
+  if (!rw && $("rwForm") && ($("reward").contains(document.activeElement) || $("rwText").value)) return;
+  $("reward").innerHTML = rw
+    ? `🎁 Lv.${rw.lv} になったら「${esc(rw.text)}」<span class="sub">あと ${Math.max(0, lvXp(rw.lv) - game.xp)} XP</span><button data-rw="del" class="x" aria-label="やめる">×</button>`
+    : `<form id="rwForm" class="rwf"><span>🎁 Lv.</span><input type="number" id="rwLv" value="${l + 1}" min="${l + 1}" max="99" inputmode="numeric" aria-label="レベル">
+       <input type="text" id="rwText" placeholder="ごほうび（例：ケーキ）" maxlength="30" autocomplete="off"><button>決める</button></form>`;
+}
+$("reward").addEventListener("submit", e => {
+  e.preventDefault();
+  const t = $("rwText").value.trim(), lv = Math.round(Number($("rwLv").value));
+  if (!t) return;
+  if (!(lv > lvl(game.xp))) { toast("今より上のレベルにしてください", false); return; }
+  (game.rewards ||= []).push({ lv, text: t, got: false });
+  saveGame(); drawReward();
+});
+$("reward").addEventListener("click", e => {
+  if (e.target.dataset.rw !== "del") return;
+  const rw = game.rewards.filter(r => !r.got).sort((a, b) => a.lv - b.lv)[0];
+  game.rewards = game.rewards.filter(r => r !== rw);
+  saveGame(); drawReward();
+});
+// レベルが届いたごほうびを「もらえる」にする
+function checkRewards() {
+  for (const r of game.rewards || []) if (!r.got && lvl(game.xp) >= r.lv) {
+    r.got = today;
+    setTimeout(() => toast(`🎁 ごほうび解禁！「${r.text}」を楽しんでください`, false), 1800);
+  }
 }
 function checkBadges() {
   const got = BADGES.filter(([id, , , ok]) => !game.badges[id] && ok(game));

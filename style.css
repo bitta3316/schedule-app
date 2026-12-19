@@ -192,3 +192,7 @@ textarea { width: 100%; min-height: 80px; font-family: inherit; font-size: 16px;
 .favs { margin: 6px 0; }
 .favs .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; }
 .favs[hidden] { display: none; }
+.reward { margin-top: 8px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 14px; }
+.reward .x { margin-left: auto; }
+.rwf { display: flex; gap: 6px; align-items: center; width: 100%; }
+.rwf #rwLv { width: 56px; } .rwf #rwText { flex: 1; min-width: 0; }

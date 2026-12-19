@@ -13,9 +13,9 @@ let flaky = 0;
 for (const f of files) {
   let r = runOnce(f), retried = false;
   // まれにタイミングで失敗するテストがあるため、失敗したら1回だけやり直す（やり直したことは表示する）
-  if (!r.ok) { retried = true; r = runOnce(f); }
+  if (!r.ok) { retried = true; var first = r.out; r = runOnce(f); }
   console.log(`${r.ok ? (retried ? "合格（再実行で）" : "合格") : "失敗"}  ${f}`);
-  if (r.ok && retried) flaky++;
+  if (r.ok && retried) { flaky++; console.log("  1回目の出力（最後の5行）：\n  " + first.trim().split("\n").slice(-5).join("\n  ")); }
   if (!r.ok) { failed++; console.log(r.out.split("\n").slice(-15).join("\n")); }
 }
 if (flaky) console.log(`※ ${flaky}件は1回目に失敗し、再実行で合格しました（タイミングが不安定なテスト）`);
