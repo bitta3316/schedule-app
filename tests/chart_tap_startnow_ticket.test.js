@@ -13,6 +13,7 @@ const { chromium, devices } = require('playwright');
   console.log('chips:', (await p.$$eval('[data-now]', a=>a.map(x=>x.textContent))).join(','));
   await p.click('[data-now="読書"]'); console.log('start now:', await p.textContent('#toastText'));
   // 円グラフ：15時の位置（右下 135度）をタップ
+  await p.$eval('#chart', el=>el.scrollIntoView({block:'center'})); // 画面に入れてから座標を測る
   const box = await p.$eval('#chart', el=>{const r=el.getBoundingClientRect(); return {x:r.left,y:r.top,w:r.width};});
   const k = box.w/228, ang = 15*60/1440*2*Math.PI - Math.PI/2, R = 80;
   await p.mouse.click(box.x + (14+100+R*Math.cos(ang))*k, box.y + (14+100+R*Math.sin(ang))*k);

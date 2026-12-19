@@ -20,6 +20,26 @@ function weekMinutes() {
     for (const it of days[k] || []) if (it.done) m[catOf(it)] += it.end - it.start;
   return m;
 }
+// ===== 見積もりの正確さ =====
+// 終わった時刻（チェックした時刻）と予定の終わりのずれを、この1週間ぶん集める
+function drawAcc() {
+  const list = [];
+  for (let k = shift(today, -6); k <= today; k = shift(k, 1))
+    for (const it of days[k] || []) if (it.done && it.doneAt != null) list.push({ t: it.title, d: it.doneAt - (it.pe ?? it.end) }); // pe：直す前の予定の終わり
+  if (list.length < 3) { $("acc").innerHTML = `<p class="sub">予定を時間どおりに完了していくと、ここに見積もりのずれが出ます（3件から）。</p>`; return; }
+  const within = list.filter(x => Math.abs(x.d) <= 5).length;
+  const avg = Math.round(list.reduce((a, x) => a + x.d, 0) / list.length);
+  const by = {};
+  for (const x of list) (by[x.t] = by[x.t] || []).push(x.d);
+  const over = Object.entries(by).map(([t, a]) => [t, Math.round(a.reduce((p, q) => p + q, 0) / a.length)])
+    .filter(x => x[1] > 5).sort((a, b) => b[1] - a[1]).slice(0, 3);
+  $("acc").innerHTML = `<div class="big3">
+      <div><b>${Math.round(within / list.length * 100)}%</b><span class="sub">±5分以内</span></div>
+      <div><b>${fmtDiff(avg)}</b><span class="sub">平均のずれ</span></div>
+      <div><b>${list.length}</b><span class="sub">件</span></div></div>
+    <div class="sub">${avg > 5 ? "長引きがちです。予定を少し長めに取ってみましょう。" : avg < -5 ? "早く終わりがちです。予定を短めにすると、空き時間を活かせます。" : "見積もりはほぼ正確です。"}</div>
+    ${over.length ? `<div class="sub" style="margin-top:6px">長引きやすい予定：${over.map(([t, d]) => `${esc(t)}（平均 ${fmtDiff(d)}）`).join("、")}</div>` : ""}`;
+}
 function drawCats() {
   const m = weekMinutes(), max = Math.max(60, ...m);
   $("weekRange").textContent = dayLabel(weekStart()) + "〜";

@@ -82,6 +82,10 @@
     <button id="reportBtn" style="width:100%;margin-top:10px">先週のまとめを見る</button>
   </section>
   <section data-tab="grow">
+    <h2><span>見積もりの正確さ（この1週間）</span></h2>
+    <div id="acc"></div>
+  </section>
+  <section data-tab="grow">
     <h2><span>達成カレンダー</span><span class="sub" id="calSpan"></span></h2>
     <div class="cal" id="cal"></div>
     <div class="sub" id="calInfo" style="min-height:1.5em;margin-top:6px">マスをタップすると、その日の記録が見られます</div>
@@ -119,7 +123,8 @@
     <div class="colors" id="colors"></div>
     <div class="sub" id="catName"></div>
     <div id="shiftBox"><div class="sub">この予定から後ろを全部ずらす（早く終わったら −、遅れたら ＋）</div><div class="chips" id="shifts"></div>
-      <button type="button" id="dupBtn" style="margin-top:8px;width:100%">この予定のすぐ後に複製する</button></div>
+      <button type="button" id="dupBtn" style="margin-top:8px;width:100%">この予定のすぐ後に複製する</button>
+      <button type="button" id="fitBtn" style="margin-top:8px;width:100%">実際の時刻に合わせて予定を直す</button></div>
     <p id="msg"></p>
     <div class="acts">
       <button type="button" class="del" id="del">削除</button>

@@ -29,7 +29,7 @@ function save() {
 // ===== 画面を描く =====
 function show(key) { cur = key; items = days[cur] || []; render(); }
 function render() { items.sort((a, b) => a.start - b.start); save(); refresh(); }
-function refresh() { checkMissions(); checkGoals(); drawGame(); drawCats(); drawMood(); drawTree(); drawCal(); drawDot(); drawMissions(); drawHabits(); drawHead(); drawNow(); drawChart(); drawList(); drawWeek(); drawTodo(); drawNote(); }
+function refresh() { checkMissions(); checkGoals(); drawGame(); drawCats(); drawAcc(); drawMood(); drawTree(); drawCal(); drawDot(); drawMissions(); drawHabits(); drawHead(); drawNow(); drawChart(); drawList(); drawWeek(); drawTodo(); drawNote(); }
 function dow(k) { const [y, m, d] = k.split("-").map(Number); return new Date(y, m - 1, d).getDay(); }
 
 function drawHead() {
@@ -70,12 +70,15 @@ function drawNow() {
     const pct = (n - c.start) / (c.end - c.start) * 100;
     html += `<div class="sub">今の予定</div><b>${esc(c.title)}</b>
       <div class="meter"><i style="width:${pct}%;background:${c.color}"></i></div>
-      <div class="sub">${toHHMM(c.start)}〜${toHHMM(c.end)}・あと ${dur(c.end - n)}</div>`;
+      <div class="sub">${toHHMM(c.start)}〜${toHHMM(c.end)}・あと ${dur(c.end - n)}${c.as != null ? `・${toHHMM(c.as)}に開始` : ""}</div>`;
+    if (!c.done) html += `<div class="nowacts">${c.as == null ? `<button data-act="start" data-aid="${c.id}">▶ 始めた</button>` : ""}
+      <button data-act="done" data-aid="${c.id}" style="flex:1">✓ 終わった</button></div>`;
   } else {
     html += `<div class="sub">今の予定</div><b>予定なし</b>`;
   }
   html += nx ? `<div class="sub" style="margin-top:8px">次：<b style="font-size:15px;color:var(--ink)">${esc(nx.title)}</b> ${toHHMM(nx.start)}〜（あと ${dur(nx.start - n)}）</div>`
              : `<div class="sub" style="margin-top:8px">このあとの予定はありません</div>`;
+  if (!c && nx && nx.as == null) html += `<div class="nowacts"><button data-act="start" data-aid="${nx.id}">▶「${esc(nx.title)}」を今から始めた</button></div>`;
   html += `<div class="nowacts"><button id="tmOpen">⏱ 集中タイマー <span id="tmBadge" hidden></span></button></div>`;
   if (!c) { // 今は予定がない → よく使う名前で「今から始める」
     const cnt = {};
@@ -142,6 +145,14 @@ function drawChart() {
   $("chart").innerHTML = s;
 }
 
+// ずれを文字にする（+ は予定より遅い・長い、− は早い・短い）
+function fmtDiff(d) { return d === 0 ? "ぴったり" : (d > 0 ? "+" : "−") + dur(Math.abs(d)); }
+// 実際の時刻：as＝始めた時刻、doneAt＝終わった（チェックした）時刻
+function actualText(it) {
+  if (it.as == null && it.doneAt == null) return "";
+  const a = it.as != null ? toHHMM(it.as) : "", e = it.doneAt != null ? toHHMM(it.doneAt) : "";
+  return `<span class="nt">実際 ${a}〜${e}${it.doneAt != null ? `（終わり ${fmtDiff(it.doneAt - (it.pe ?? it.end))}）` : ""}</span>`;
+}
 function drawList() {
   const n = nowMin();
   const done = items.filter(it => it.done).length;
@@ -163,7 +174,7 @@ function drawList() {
       <button class="item" data-edit="${it.id}">
         <span class="bar" style="background:${it.color}"></span>
         <span class="tm">${toHHMM(it.start)}〜${toHHMM(it.end)}</span>
-        <span class="ti">${esc(it.title)}${it.note ? `<span class="nt">${esc(it.note)}</span>` : ""}</span>
+        <span class="ti">${esc(it.title)}${it.note ? `<span class="nt">${esc(it.note)}</span>` : ""}${actualText(it)}</span>
         <span class="d">${dur(it.end - it.start)}</span>
       </button></li>`;
     last = it.end;
@@ -219,6 +230,7 @@ function openSheet(it, start) {
   $("dlgTitle").textContent = it ? "予定を編集" : "予定を追加";
   $("del").hidden = !it;
   $("shiftBox").hidden = !it;
+  $("fitBtn").hidden = !(it && it.as != null && it.doneAt != null && it.doneAt > it.as);
   H = history();
   $("hist").innerHTML = Object.keys(H).map(t => `<option value="${esc(t)}">`).join("");
   $("msg").textContent = "";
@@ -267,7 +279,7 @@ $("dupBtn").addEventListener("click", () => {
   const it = items.find(x => x.id === editId), len = it.end - it.start, s = it.end, e = s + len;
   if (e > 1440 || items.some(x => s < x.end && x.start < e)) { $("msg").textContent = "すぐ後があいていないので、複製できません"; return; }
   snap();
-  items.push({ ...it, id: newId(), start: s, end: e, done: false, xp: undefined, ontime: undefined, doneAt: undefined });
+  items.push({ ...it, id: newId(), start: s, end: e, done: false, xp: undefined, ontime: undefined, doneAt: undefined, as: undefined, pe: undefined });
   $("dlg").close();
   render();
   toast(`「${it.title}」を ${toHHMM(s)} に複製しました`);
@@ -346,9 +358,15 @@ $("toastBtn").addEventListener("click", () => {
 
 // ===== リストと円グラフの操作 =====
 $("nowBox").addEventListener("click", e => {
-  const t = e.target.closest("[data-start],[data-bulk],[data-new],[data-now]");
+  const t = e.target.closest("[data-start],[data-bulk],[data-new],[data-now],[data-act]");
   if (!t) return;
   if (t.dataset.now !== undefined) return startNow(t.dataset.now);
+  if (t.dataset.act) {
+    const it = items.find(x => x.id === Number(t.dataset.aid));
+    if (t.dataset.act === "start") { it.as = nowMin(); render(); toast(`「${it.title}」を ${toHHMM(it.as)} に始めました`, false); }
+    else document.querySelector(`[data-chk="${it.id}"]`).click(); // チェックを付けるのと同じ
+    return;
+  }
   if (t.dataset.start) { addPreset(t.dataset.start); applyTpl(t.dataset.start); }
   else if (t.dataset.bulk !== undefined) openBulk();
   else openSheet(null);

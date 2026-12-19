@@ -183,6 +183,18 @@ document.querySelector("main").addEventListener("touchend", e => {
   if (Math.abs(dx) > 70 && Math.abs(dy) < 50) show(shift(cur, dx < 0 ? 1 : -1)); // 左へなぞる＝次の日
 }, { passive: true });
 
+// ===== 実際の時刻に合わせる =====
+$("fitBtn").addEventListener("click", () => {
+  const it = items.find(x => x.id === editId), s = it.as, e = it.doneAt;
+  if (items.some(x => x !== it && s < x.end && x.start < e)) { $("msg").textContent = "ほかの予定と重なるので直せません"; return; }
+  snap();
+  if (it.pe == null) it.pe = it.end; // もとの予定の終わり（見積もりのずれを残すため）
+  it.start = s; it.end = e;
+  $("dlg").close();
+  render();
+  toast(`「${it.title}」を ${toHHMM(s)}〜${toHHMM(e)} に直しました`);
+});
+
 // ===== 開始時刻のお知らせ =====
 let lastAlert = nowMin(); // 前回調べた時刻（開いた瞬間より前の予定は知らせない）
 function checkAlerts() {
