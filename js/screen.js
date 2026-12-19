@@ -87,6 +87,10 @@ function drawNow() {
     if (top.length) html += `<div class="sub" style="margin-top:10px">今から始める</div>
       <div class="chips">${top.map(t => `<button data-now="${esc(t)}">${esc(t)}</button>`).join("")}<button data-now="">ほか…</button></div>`;
   }
+  // チェック忘れ：終わった時刻を過ぎたのに未完了の予定（タップで完了）
+  const late = cur === today ? items.filter(x => !x.done && x.end <= nowMin()) : [];
+  if (late.length) html += `<div class="sub" style="margin-top:10px">チェック忘れはありませんか？（タップで完了）</div>
+    <div class="chips" id="lateChips">${late.map(x => `<button data-late="${x.id}">✓ ${esc(x.title)}</button>`).join("")}</div>`;
   // 今日の予定が全部終わったら、1日のまとめを出す
   if (items.length && !c && !nx) {
     const done = items.filter(x => x.done).length, got = (game.missions[today] || []).length;
@@ -373,8 +377,9 @@ $("toastBtn").addEventListener("click", () => {
 
 // ===== リストと円グラフの操作 =====
 $("nowBox").addEventListener("click", e => {
-  const t = e.target.closest("[data-start],[data-bulk],[data-new],[data-now],[data-act]");
+  const t = e.target.closest("[data-start],[data-bulk],[data-new],[data-now],[data-act],[data-late]");
   if (!t) return;
+  if (t.dataset.late) return document.querySelector(`[data-chk="${t.dataset.late}"]`).click(); // チェック忘れ → リストのチェックと同じ
   if (t.dataset.now !== undefined) return startNow(t.dataset.now);
   if (t.dataset.act) {
     const it = items.find(x => x.id === Number(t.dataset.aid));
