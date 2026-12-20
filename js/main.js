@@ -13,6 +13,19 @@ $("toToday").addEventListener("click", () => show(today));
 $("day").addEventListener("change", e => { if (e.target.value) show(e.target.value); });
 $("fab").addEventListener("click", () => openSheet(null));
 
+// キーボードのショートカット（パソコン用）。文字を入力中やシートを開いているときは何もしない
+const KEYS = {
+  ArrowLeft: () => show(shift(cur, -1)), ArrowRight: () => show(shift(cur, 1)),
+  t: () => show(today), n: () => openSheet(null), f: () => openTimer(),
+  1: () => setTab("plan"), 2: () => setTab("habit"), 3: () => setTab("grow"),
+};
+addEventListener("keydown", e => {
+  if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+  if (e.target.closest("input, textarea, select") || document.querySelector("dialog[open]")) return;
+  const f = KEYS[e.key.length === 1 ? e.key.toLowerCase() : e.key];
+  if (f) { e.preventDefault(); f(); }
+});
+
 // 30秒ごとに「今」を更新。日付が変わっていたら今日に合わせる
 setInterval(() => {
   const t = dateKey(new Date());
