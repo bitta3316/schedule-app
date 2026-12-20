@@ -109,6 +109,7 @@ $("bkLoad").addEventListener("click", () => {
   if (Array.isArray(ds.reps)) settings.reps = ds.reps.filter(r => r && typeof r.title === "string" && [r.start, r.end, r.dow].every(Number.isInteger)
     && 0 <= r.start && r.start < r.end && r.end <= 1440 && 0 <= r.dow && r.dow <= 6)
     .map(r => ({ title: r.title.slice(0, 100), start: r.start, end: r.end, dow: r.dow, color: /^#[0-9a-f]{6}$/i.test(r.color) ? r.color : PALETTE[7] }));
+  if (ds.ws === 0 || ds.ws === 1) settings.ws = ds.ws;
   put(SET_KEY, settings); drawColors();
   pruneNotes(); put(TODO_KEY, todos); put(TDAY_KEY, tplDays);
   try { localStorage.setItem(KEY, JSON.stringify(days)); } catch {}
@@ -147,7 +148,7 @@ $("cdList").addEventListener("click", e => {
 
 // ===== くり返し予定の一覧（×でやめる） =====
 function drawReps() {
-  const r = (settings.reps || []).slice().sort((a, b) => (a.dow + 6) % 7 - (b.dow + 6) % 7 || a.start - b.start);
+  const r = (settings.reps || []).slice().sort((a, b) => (a.dow - (settings.ws ?? 1) + 7) % 7 - (b.dow - (settings.ws ?? 1) + 7) % 7 || a.start - b.start);
   settings.reps = r;
   $("repList").innerHTML = r.map((x, i) => `<li><span class="n">毎週${WEEK[x.dow]} ${toHHMM(x.start)}〜${toHHMM(x.end)} ${esc(x.title)}</span>
     <button class="x" data-rdel="${i}" aria-label="やめる">×</button></li>`).join("") || `<li class="sub" style="border:0">まだありません</li>`;

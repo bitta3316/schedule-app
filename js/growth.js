@@ -138,7 +138,7 @@ $("mood").addEventListener("click", e => {
 // ===== 達成カレンダー =====
 function drawCal() {
   const weeks = 18, first = shift(today, -(weeks * 7 - 1));
-  const start = shift(first, -dow(first)); // 日曜日から始める（縦が日〜土）
+  const start = shift(first, -wkOff(first)); // 週の始まりの曜日から（縦が1週間）
   let html = "", k = start;
   while (k <= today) {
     const r = archive[k], rate = r && r[1] ? r[0] / r[1] : 0;

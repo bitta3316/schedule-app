@@ -63,7 +63,7 @@ function openSheet(it, start) {
   $("del").hidden = !it;
   $("shiftBox").hidden = !it;
   $("moveBtn").hidden = !it || it.done;
-  if (it) $("repBtn").textContent = repOf(it) ? `毎週${WEEK[dow(cur)]}曜日のくり返しをやめる` : `毎週${WEEK[dow(cur)]}曜日にくり返す`;
+  if (it) drawRepBox(it);
   $("fitBtn").hidden = !(it && it.as != null && it.doneAt != null && it.doneAt > it.as);
   H = pastTitles();
   $("hist").innerHTML = Object.keys(H).map(t => `<option value="${esc(t)}">`).join("");
@@ -123,21 +123,35 @@ $("favs").addEventListener("click", e => {
 });
 
 // くり返し：この予定（名前・時刻・曜日が同じ）を毎週入れる／やめる
-function repOf(it) { return (settings.reps || []).find(r => r.title === it.title && r.start === it.start && r.dow === dow(cur)); }
-$("repBtn").addEventListener("click", () => {
-  const it = items.find(x => x.id === editId), r = repOf(it);
-  if (r) settings.reps = settings.reps.filter(x => x !== r);
-  else {
-    (settings.reps ||= []).push({ title: it.title, start: it.start, end: it.end, color: it.color, dow: dow(cur) });
+function repsOf(it) { return (settings.reps || []).filter(r => r.title === it.title && r.start === it.start); }
+function drawRepBox(it) {
+  const rs = repsOf(it), w = dow(cur);
+  $("repBox").innerHTML = rs.length
+    ? `<button type="button" data-rep="stop" style="width:100%">くり返しをやめる（毎週${rs.map(r => WEEK[r.dow]).join("・")}）</button>`
+    : `<div class="sub">くり返す</div><div class="chips"><button type="button" data-rep="${w}">毎週${WEEK[w]}曜日</button>
+       <button type="button" data-rep="1,2,3,4,5">平日（月〜金）</button><button type="button" data-rep="0,1,2,3,4,5,6">毎日</button></div>`;
+}
+$("repBox").addEventListener("click", e => {
+  const v = e.target.closest("[data-rep]")?.dataset.rep;
+  if (!v) return;
+  const it = items.find(x => x.id === editId), rs = repsOf(it);
+  let msg;
+  if (v === "stop") {
+    settings.reps = settings.reps.filter(r => !rs.includes(r));
+    msg = `「${it.title}」のくり返しをやめました（入っている予定はそのまま）`;
+  } else {
+    const ds = v.split(",").map(Number);
+    for (const d of ds) (settings.reps ||= []).push({ title: it.title, start: it.start, end: it.end, color: it.color, dow: d });
     // これから先の同じ曜日（もう開いた日も含めて）に入れ直せるよう、記録を消す
-    for (const d of Object.keys(repDone)) if (d > cur && dow(d) === dow(cur)) delete repDone[d];
+    for (const d of Object.keys(repDone)) if (d > cur && ds.includes(dow(d))) delete repDone[d];
     put(REP_KEY, repDone);
     for (let i = 1; i <= 7; i++) applyReps(shift(today, i));
+    msg = `「${it.title}」を${ds.length === 7 ? "毎日" : ds.length === 5 ? "平日（月〜金）" : `毎週${WEEK[ds[0]]}曜日`} ${toHHMM(it.start)} にくり返します`;
   }
   put(SET_KEY, settings);
   $("dlg").close();
   render();
-  toast(r ? `「${it.title}」のくり返しをやめました（入っている予定はそのまま）` : `「${it.title}」を毎週${WEEK[dow(cur)]}曜日 ${toHHMM(it.start)} にくり返します`, false);
+  toast(msg, false);
 });
 
 // 次の日に移す：同じ時刻があいていればそこ、なければその後（それもなければ朝から）の空きへ

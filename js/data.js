@@ -199,8 +199,10 @@ const CAT_WORDS = [
   [4, /趣味|音楽|ギター|ピアノ|絵|イラスト|映画/],
 ];
 function guessCat(t) { const f = CAT_WORDS.find(([, re]) => re.test(t)); return f ? f[0] : -1; }
-// 今週の月曜日
-function weekStart() { return shift(today, -((dow(today) + 6) % 7)); }
+// 週の始まりからの日数（settings.ws：1＝月曜始まり〈初期値〉、0＝日曜始まり）
+function wkOff(k) { return (dow(k) - (settings.ws ?? 1) + 7) % 7; }
+// 今週の始まりの日
+function weekStart() { return shift(today, -wkOff(today)); }
 function applyTheme() {
   const t = THEMES.find(x => x[2] === settings.theme) || THEMES[0];
   document.documentElement.style.setProperty("--pri", t[2]);
