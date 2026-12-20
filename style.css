@@ -220,3 +220,7 @@ textarea { width: 100%; min-height: 80px; font-family: inherit; font-size: 16px;
 .tpg button[aria-pressed=true] { background: var(--pri); color: #fff; font-weight: 700; }
 .tpa { display: flex; gap: 6px; } .tpa button { flex: 1; min-height: 40px; }
 .tpa button[data-pkclose] { background: var(--pri); color: #fff; }
+.cbar { display: flex; height: 10px; border-radius: 5px; overflow: hidden; margin: 6px 0 4px; }
+.cbar i { display: block; height: 100%; }
+.clg { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 13px; color: var(--sub); margin-bottom: 6px; }
+.clg b { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 4px; }

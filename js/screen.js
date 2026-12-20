@@ -145,7 +145,18 @@ function arc(s, e, R, r) {
   const [x1, y1] = pt(s, R), [x2, y2] = pt(e, R), [x3, y3] = pt(e, r), [x4, y4] = pt(s, r);
   return `M${x1} ${y1}A${R} ${R} 0 ${big} 1 ${x2} ${y2}L${x3} ${y3}A${r} ${r} 0 ${big} 0 ${x4} ${y4}Z`;
 }
+// この日のカテゴリの割合（予定した時間の中で）を、1本の横棒と上位の名前で出す
+function drawCatBar() {
+  const m = Array(PALETTE.length).fill(0);
+  for (const it of items) m[catOf(it)] += it.end - it.start;
+  const tot = m.reduce((a, b) => a + b, 0);
+  if (!tot) { $("catBar").innerHTML = ""; return; }
+  const idx = m.map((v, i) => i).filter(i => m[i]).sort((a, b) => m[b] - m[a]);
+  $("catBar").innerHTML = `<div class="cbar">${idx.map(i => `<i style="width:${m[i] / tot * 100}%;background:${PALETTE[i]}"></i>`).join("")}</div>
+    <div class="clg">${idx.slice(0, 4).map(i => `<span><b style="background:${PALETTE[i]}"></b>${esc(settings.cats[i])} ${Math.round(m[i] / tot * 100)}%</span>`).join("")}</div>`;
+}
 function drawChart() {
+  drawCatBar();
   const R = 98, r = 60;
   let s = `<path d="${arc(0, 1440, R, r)}" fill="var(--track)"/>`;
   for (const it of items) {
@@ -194,8 +205,10 @@ function drawList() {
       ${prev && prev.length ? `<br><button data-copy>前日の予定（${prev.length}件）をコピー</button>` : ""}</li>`;
     return;
   }
-  let html = "", last = 0;
+  let html = "", last = 0, folded = 0;
+  const fold = settings.fold && done > 0;
   for (const it of items) {
+    if (fold && it.done) { folded++; last = Math.max(last, it.end); continue; } // 完了した予定はたたむ
     if (it.start - last >= 5) html += `<li class="gap"><button data-gap="${last}">空き ${dur(it.start - last)}　＋</button></li>`;
     const isNow = cur === today && it.start <= n && n < it.end;
     html += `<li data-li="${it.id}" class="${it.done ? "done" : ""} ${isNow ? "now" : ""}">
@@ -209,6 +222,8 @@ function drawList() {
     last = it.end;
   }
   if (1440 - last >= 5) html += `<li class="gap"><button data-gap="${last}">空き ${dur(1440 - last)}　＋</button></li>`;
+  if (fold) html = `<li class="gap"><button data-fold>✓ 完了した${folded}件をたたんでいます（表示する）</button></li>` + html;
+  else if (done) html += `<li class="gap"><button data-fold>完了した予定をたたむ</button></li>`;
   $("list").innerHTML = html;
 }
 
@@ -293,6 +308,7 @@ $("nowBox").addEventListener("click", e => {
   else openSheet(null);
 });
 $("list").addEventListener("click", e => {
+  if (e.target.closest("[data-fold]")) { settings.fold = !settings.fold; put(SET_KEY, settings); drawList(); return; }
   const t = e.target.closest("[data-chk],[data-edit],[data-gap],[data-copy],[data-tpl]");
   if (!t) return;
   if (t.dataset.chk) onCheck(t);
