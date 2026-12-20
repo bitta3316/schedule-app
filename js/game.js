@@ -23,19 +23,35 @@ function drawTree() {
   const r = seeded(today + "tree");
   let s = `<ellipse cx="60" cy="${gy + 3}" rx="46" ry="6" fill="#8fd19e" opacity=".5"/>
     <path d="M56 ${gy} L57 ${gy - th} L63 ${gy - th} L64 ${gy} Z" fill="#8b5a2b"/>`;
-  const green = doneToday ? "#2b9a66" : "#7fbf98";
+  // 季節で色を変える（月から決める）
+  const mon = Number(today.slice(5, 7)), season = [3, 4, 5].includes(mon) ? "spring" : [6, 7, 8].includes(mon) ? "summer" : [9, 10, 11].includes(mon) ? "autumn" : "winter";
+  const green = { spring: doneToday ? "#3fae74" : "#8fcca5", summer: doneToday ? "#1f8a57" : "#6fb48d", autumn: doneToday ? "#d9822b" : "#e0a86a", winter: doneToday ? "#2f7d5b" : "#7fa595" }[season];
+  if (season === "summer") s += `<circle cx="104" cy="16" r="9" fill="#ffd166" opacity=".9"/>`;
+  if (season === "winter") s = s.replace('fill="#8fd19e" opacity=".5"', 'fill="#eef3f8" opacity=".95"');
   for (const [dx, dy, k] of [[0, 0, 1], [-cr * .6, cr * .3, .75], [cr * .6, cr * .3, .75], [0, -cr * .45, .8]])
     s += `<circle cx="${60 + dx}" cy="${cy + dy}" r="${cr * k}" fill="${green}"/>`;
   for (let i = 0; i < Math.min(doneToday, 24); i++) {
     const a = r() * Math.PI * 2, d = Math.sqrt(r()) * cr * 0.95;
     s += `<ellipse cx="${(60 + Math.cos(a) * d).toFixed(1)}" cy="${(cy + Math.sin(a) * d).toFixed(1)}" rx="3.2" ry="2" fill="#5fd38d" transform="rotate(${Math.round(r() * 180)} ${(60 + Math.cos(a) * d).toFixed(1)} ${(cy + Math.sin(a) * d).toFixed(1)})"/>`;
   }
+  // 季節の飾り：春は花びら、秋は落ち葉、冬は雪
+  const deco = { spring: ["#ffc2d6", 8], autumn: ["#c0392b", 6], winter: ["#ffffff", 10] }[season];
+  if (deco) for (let i = 0; i < deco[1]; i++) {
+    const x = (14 + r() * 92).toFixed(1), y = (season === "winter" ? 8 + r() * 80 : season === "autumn" ? gy - 2 + r() * 6 : cy - cr + r() * cr * 2).toFixed(1);
+    s += `<circle cx="${x}" cy="${y}" r="${season === "winter" ? 1.4 : 2}" fill="${deco[0]}" opacity=".9"/>`;
+  }
+  // レベルで増えるもの：Lv.8 から実、Lv.16 で星
+  if (l >= 8) for (let i = 0; i < Math.min(l - 7, 6); i++) {
+    const a = r() * Math.PI * 2, d = Math.sqrt(r()) * cr * 0.8;
+    s += `<circle cx="${(60 + Math.cos(a) * d).toFixed(1)}" cy="${(cy + Math.sin(a) * d).toFixed(1)}" r="2.6" fill="#e5484d"/>`;
+  }
+  if (l >= 16) s += `<text x="60" y="${(cy - cr - 4).toFixed(1)}" font-size="12" text-anchor="middle">⭐</text>`;
   for (let i = 0; i < nB; i++) {
     const a = r() * Math.PI * 2, d = Math.sqrt(r()) * cr * 0.85, x = (60 + Math.cos(a) * d).toFixed(1), y = (cy + Math.sin(a) * d).toFixed(1);
     s += `<circle cx="${x}" cy="${y}" r="3" fill="#ff7aa8"/><circle cx="${x}" cy="${y}" r="1.2" fill="#ffd166"/>`;
   }
   $("tree").innerHTML = s;
-  $("treeText").textContent = `今日の葉っぱ ${doneToday}枚・花 ${nB}輪`;
+  $("treeText").textContent = `今日の葉っぱ ${doneToday}枚・花 ${nB}輪` + (l >= 8 ? `・実 ${Math.min(l - 7, 6)}個` : "") + (l >= 16 ? "・星" : "");
 }
 function floatText(text, x, y) {
   const d = document.createElement("div");
