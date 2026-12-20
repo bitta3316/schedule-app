@@ -97,7 +97,7 @@ function drawNow() {
     if (!c.done) html += `<div class="nowacts">${c.as == null ? `<button data-act="start" data-aid="${c.id}">▶ 始めた</button>` : ""}
       <button data-act="done" data-aid="${c.id}" style="flex:1">✓ 終わった</button></div>
       <div class="chips" style="margin-top:6px">${[5, 15, 30].map(m => `<button data-ext="${m}" data-aid="${c.id}" aria-label="${m}分のばす">＋${m}分</button>`).join("")}
-        <button id="tmOpen" style="margin-left:auto" aria-label="集中タイマー">⏱ タイマー <span id="tmBadge" hidden></span></button></div>`;
+        <button id="tmOpen" style="margin-left:auto" aria-label="集中タイマー">⏱<span class="lbl"> タイマー</span> <span id="tmBadge" hidden></span></button></div>`;
   } else {
     html += `<div class="sub">今の予定</div><b>予定なし</b>`;
   }

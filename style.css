@@ -238,3 +238,14 @@ textarea { width: 100%; min-height: 80px; font-family: inherit; font-size: 16px;
 #list li.sw-done { box-shadow: inset 6px 0 0 #2b9a66; background: color-mix(in srgb, #2b9a66 15%, var(--card)); }
 #list li.sw-move { box-shadow: inset -6px 0 0 var(--pri); background: color-mix(in srgb, var(--pri) 15%, var(--card)); }
 #chart path[data-id] { cursor: grab; touch-action: none; }
+/* せまい画面（幅400px以下）：リストは時刻を名前の上に、タイマーは記号だけ、ボタンの文字を小さく */
+@media (max-width: 400px) {
+  .item { grid-template-columns: 4px 1fr auto; row-gap: 0; }
+  .item .bar { grid-row: 1 / span 2; }
+  .item .tm { grid-column: 2; grid-row: 1; font-size: 12px; }
+  .item .ti { grid-column: 2; grid-row: 2; }
+  .item .d { grid-column: 3; grid-row: 1 / span 2; }
+  #tmOpen .lbl { display: none; }
+  .acts button, .mood button { font-size: 13px; padding-left: 4px; padding-right: 4px; }
+  .rwf { flex-wrap: wrap; } .rwf #rwText { order: 3; flex-basis: 100%; } .rwf button { margin-left: auto; }
+}
