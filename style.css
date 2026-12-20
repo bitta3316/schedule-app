@@ -225,3 +225,12 @@ textarea { width: 100%; min-height: 80px; font-family: inherit; font-size: 16px;
 .clg { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 13px; color: var(--sub); margin-bottom: 6px; }
 .clg b { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 4px; }
 .mis li.wch { border-top: 1px dashed var(--line); margin-top: 4px; padding-top: 6px; }
+.dbars { list-style: none; margin: 4px 0 0; padding: 0; }
+.dbars li { display: grid; grid-template-columns: 7.5em 1fr 4.5em; gap: 6px; align-items: center; font-size: 13px; padding: 3px 0; }
+.dbars .ti { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dbars .r { text-align: right; }
+.dtrack { position: relative; height: 12px; background: var(--track); border-radius: 6px; }
+.dtrack::before { content: ""; position: absolute; left: 50%; top: -2px; bottom: -2px; width: 2px; background: var(--sub); }
+.dtrack i { position: absolute; top: 0; height: 100%; }
+.dtrack i.over { left: 50%; background: var(--red); border-radius: 0 6px 6px 0; }
+.dtrack i.early { right: 50%; background: var(--pri); border-radius: 6px 0 0 6px; }

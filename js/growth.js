@@ -38,7 +38,18 @@ function drawAcc() {
       <div><b>${fmtDiff(avg)}</b><span class="sub">平均のずれ</span></div>
       <div><b>${list.length}</b><span class="sub">件</span></div></div>
     <div class="sub">${avg > 5 ? "長引きがちです。予定を少し長めに取ってみましょう。" : avg < -5 ? "早く終わりがちです。予定を短めにすると、空き時間を活かせます。" : "見積もりはほぼ正確です。"}</div>
-    ${over.length ? `<div class="sub" style="margin-top:6px">長引きやすい予定：${over.map(([t, d]) => `${esc(t)}（平均 ${fmtDiff(d)}）`).join("、")}</div>` : ""}`;
+    ${over.length ? `<div class="sub" style="margin-top:6px">長引きやすい予定：${over.map(([t, d]) => `${esc(t)}（平均 ${fmtDiff(d)}）`).join("、")}</div>` : ""}
+    ${diffBars(by)}`;
+}
+// 予定ごとの平均のずれを、真ん中から左右にのびる棒で（右＝長引いた、左＝早く終わった）
+function diffBars(by) {
+  const rows = Object.entries(by).sort((a, b) => b[1].length - a[1].length).slice(0, 6)
+    .map(([t, a]) => [t, Math.round(a.reduce((p, q) => p + q, 0) / a.length), a.length]);
+  const max = Math.max(15, ...rows.map(r => Math.abs(r[1])));
+  return `<div class="sub" style="font-weight:600;margin-top:10px">予定ごとの平均のずれ（右＝長引いた・左＝早く終わった）</div>
+    <ul class="dbars">${rows.map(([t, d, n]) => `<li><span class="ti">${esc(t)}<small class="sub">（${n}回）</small></span>
+      <div class="dtrack"><i class="${d > 0 ? "over" : "early"}" style="width:${Math.abs(d) / max * 50}%"></i></div>
+      <span class="r">${fmtDiff(d)}</span></li>`).join("")}</ul>`;
 }
 function drawCats() {
   const m = weekMinutes(), max = Math.max(60, ...m);
