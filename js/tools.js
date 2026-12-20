@@ -97,7 +97,7 @@ function bulkItems() {
   const rows = lines.map(l => ({ line: l, it: parseLine(l) }));
   const ok = rows.filter(r => r.it).map(r => r.it);
   ok.forEach((it, i) => { if (it.end === null) it.end = Math.min(i + 1 < ok.length && ok[i + 1].start > it.start ? ok[i + 1].start : it.start + 30, 1440); });
-  const H2 = history(), taken = [...items];
+  const H2 = pastTitles(), taken = [...items];
   for (const r of rows) {
     if (!r.it) { r.err = "読み取れません"; continue; }
     const it = r.it;

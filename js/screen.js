@@ -231,14 +231,14 @@ function drawWeek() {
   $("week").innerHTML = rows;
   $("weekSum").textContent = all ? `達成率 ${Math.round(done / all * 100)}%` : "";
   const top = Object.entries(tot).sort((a, b) => b[1] - a[1]).slice(0, 5);
-  const H = history();
+  const H = pastTitles();
   $("top").innerHTML = top.length ? top.map(([t, m]) => `<li><span class="ti" style="font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(t)}</span>
       <div class="meter"><i style="width:${m / top[0][1] * 100}%;background:${H[t] ? H[t].color : "var(--pri)"}"></i></div>
       <span class="r">${dur(m)}</span></li>`).join("") : `<li class="sub" style="display:block">まだデータがありません</li>`;
 }
 
 // 過去に使った予定名 → 最後に使ったときの色と長さ
-function history() {
+function pastTitles() {
   const h = {};
   for (const n of Object.keys(templates)) for (const x of templates[n]) h[x.title] = { color: x.color, len: x.end - x.start };
   for (const k of Object.keys(days).sort()) for (const x of days[k]) h[x.title] = { color: x.color, len: x.end - x.start, n: (h[x.title]?.n || 0) + 1 };
@@ -263,7 +263,7 @@ function openSheet(it, start) {
   $("shiftBox").hidden = !it;
   $("moveBtn").hidden = !it || it.done;
   $("fitBtn").hidden = !(it && it.as != null && it.doneAt != null && it.doneAt > it.as);
-  H = history();
+  H = pastTitles();
   $("hist").innerHTML = Object.keys(H).map(t => `<option value="${esc(t)}">`).join("");
   // よく使う予定（使った回数の多い順に6つ）：タップで名前・色・長さが入る
   const fav = Object.keys(H).filter(t => H[t].n).sort((a, b) => H[b].n - H[a].n).slice(0, 6);

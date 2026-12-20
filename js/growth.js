@@ -178,7 +178,7 @@ function startNow(title) {
   // 5分単位で切り捨て。ただし、もう終わった予定の終わりより前にはしない（重なり防止）
   const s = Math.max(Math.floor(n / 5) * 5, ...items.filter(x => x.start <= n).map(x => x.end));
   if (!title) return openSheet(null, s);
-  const h = history()[title] || { color: PALETTE[0], len: 30 };
+  const h = pastTitles()[title] || { color: PALETTE[0], len: 30 };
   const nx = items.find(x => x.start > s);
   const e = Math.min(s + h.len, nx ? nx.start : 1440);
   if (e <= s) return toast("すぐ後に予定があるので入れられません", false);

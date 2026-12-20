@@ -53,3 +53,12 @@ if (!items.length && tplFor(today) && get(AUTO_KEY, "") !== today) {
   toast(`${WEEK[dow(today)]}曜日なので「${tplFor(today)}」を入れました`);
 }
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+
+// ホーム画面のアイコンを長押ししたときのショートカット（Android など）：?add=1 → 追加、?timer=1 → タイマー
+{
+  const q = new URLSearchParams(location.search);
+  if (q.has("add") || q.has("timer")) {
+    history.replaceState(null, "", location.pathname); // 読み込み直しで、また開かないように
+    if (q.has("add")) openSheet(null); else openTimer();
+  }
+}
