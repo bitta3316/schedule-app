@@ -33,7 +33,21 @@ function drawBadge() {
   const n = (days[today] || []).filter(x => !x.done).length;
   (n ? navigator.setAppBadge(n) : navigator.clearAppBadge()).catch(() => {});
 }
-function refresh() { drawBadge(); checkMissions(); checkGoals(); drawGame(); drawReward(); drawCats(); drawAcc(); drawMood(); drawTree(); drawCal(); drawDot(); drawMissions(); drawHabits(); drawHead(); drawNow(); drawChart(); drawList(); drawWeek(); drawTodo(); drawNote(); }
+// この週（月〜日）の予定を、1日1本の横棒（0〜24時）で並べる
+function drawWkPlan() {
+  const ws = shift(cur, -((dow(cur) + 6) % 7));
+  let h = `<div class="wkrow axis"><span></span><div class="ticks"><i>0</i><i>6</i><i>12</i><i>18</i><i>24</i></div><span></span></div>`;
+  for (let i = 0; i < 7; i++) {
+    const k = shift(ws, i), a = k === cur ? items : days[k] || [];
+    const segs = a.map(x => `<rect x="${x.start}" width="${x.end - x.start}" height="20" fill="${x.color}" opacity="${x.done ? 1 : .55}"/>`).join("");
+    h += `<button class="wkrow ${k === cur ? "cur" : ""} ${k === today ? "today" : ""}" data-wk="${k}">
+      <span>${dayLabel(k)}</span><svg viewBox="0 0 1440 20" preserveAspectRatio="none" aria-hidden="true">${segs}</svg>
+      <span class="sub">${a.length ? a.length + "件" : ""}</span></button>`;
+  }
+  $("wkPlan").innerHTML = h;
+}
+$("wkPlan").addEventListener("click", e => { const b = e.target.closest("[data-wk]"); if (b) { show(b.dataset.wk); scrollTo(0, 0); } });
+function refresh() { drawWkPlan(); drawBadge(); checkMissions(); checkGoals(); drawGame(); drawReward(); drawCats(); drawAcc(); drawMood(); drawTree(); drawCal(); drawDot(); drawMissions(); drawHabits(); drawHead(); drawNow(); drawChart(); drawList(); drawWeek(); drawTodo(); drawNote(); }
 function dow(k) { const [y, m, d] = k.split("-").map(Number); return new Date(y, m - 1, d).getDay(); }
 
 function drawHead() {
