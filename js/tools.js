@@ -160,15 +160,37 @@ function makeIcs() {
 $("icsBtn").addEventListener("click", () => {
   if (!items.length) return toast("この日には予定がありません", false);
   const file = new File([makeIcs()], `schedule-${cur}.ics`, { type: "text/calendar" });
-  // スマホなら共有メニューからカレンダーへ。できなければファイルとして保存
+  saveFile(file, "ファイルを保存しました。開くとカレンダーに追加できます");
+});
+// スマホなら共有メニューへ。できなければファイルとして保存
+function saveFile(file, msg) {
   if (navigator.canShare && navigator.canShare({ files: [file] })) navigator.share({ files: [file] }).catch(() => {});
   else {
     const a = document.createElement("a");
     a.href = URL.createObjectURL(file); a.download = file.name;
     document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-    toast("ファイルを保存しました。開くとカレンダーに追加できます", false);
+    toast(msg, false);
   }
+}
+// ===== CSV（表計算ソフト用）：1日1行の記録 =====
+// 先頭が = + - @ の文字は、表計算ソフトが数式として動かしてしまうので ' を付ける。カンマや " を含むときは " で囲む
+function csvCell(v) {
+  let s = String(v);
+  if (/^[=+\-@]/.test(s)) s = "'" + s;
+  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+function makeCsv() {
+  const rows = [["日付", "完了", "予定数", "達成率(%)", "XP", "満足度", ...settings.cats.map(c => c + "(分)")]];
+  for (const k of Object.keys(archive).sort()) {
+    const r = archive[k];
+    rows.push([k, r[0], r[1], r[1] ? Math.round(r[0] / r[1] * 100) : "", r[2], moods[k] || "", ...settings.cats.map((_, i) => (r[3] || [])[i] || 0)]);
+  }
+  return "\uFEFF" + rows.map(r => r.map(csvCell).join(",")).join("\r\n") + "\r\n"; // 先頭の BOM で、Excel でも文字化けしない
+}
+$("csvBtn").addEventListener("click", () => {
+  save();
+  saveFile(new File([makeCsv()], `schedule-records-${today}.csv`, { type: "text/csv" }), "CSV ファイルを保存しました（Excel やスプレッドシートで開けます）");
 });
 
 // ===== スワイプで日付を切り替え =====
