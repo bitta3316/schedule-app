@@ -156,17 +156,22 @@ $("repBox").addEventListener("click", e => {
 
 // 次の日に移す：同じ時刻があいていればそこ、なければその後（それもなければ朝から）の空きへ
 $("moveBtn").addEventListener("click", () => {
-  const it = items.find(x => x.id === editId), len = it.end - it.start, t = shift(cur, 1), tm = days[t] || [];
+  const msg = moveToNext(items.find(x => x.id === editId));
+  if (msg) $("msg").textContent = msg;
+});
+// うまくいけば何も返さない。できないときは、その理由を返す
+function moveToNext(it) {
+  const len = it.end - it.start, t = shift(cur, 1), tm = days[t] || [];
   const s = freeSlot(it.start, len, tm) ?? freeSlot(0, len, tm);
-  if (s === null) { $("msg").textContent = "次の日にあいている時間がありません"; return; }
+  if (s === null) return "次の日にあいている時間がありません";
   snap();
   undo.other = { key: t, items: tm.map(x => ({ ...x })) };
   items = items.filter(x => x !== it);
   days[t] = [...tm, { id: newId(), title: it.title, start: s, end: s + len, color: it.color, note: it.note, done: false }];
-  $("dlg").close();
+  if ($("dlg").open) $("dlg").close();
   render();
   toast(`「${it.title}」を ${dayLabel(t)} ${toHHMM(s)} に移しました`);
-});
+}
 
 // 複製：同じ長さで、この予定のすぐ後に入れる
 $("dupBtn").addEventListener("click", () => {

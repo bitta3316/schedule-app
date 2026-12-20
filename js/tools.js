@@ -173,14 +173,33 @@ $("icsBtn").addEventListener("click", () => {
 
 // ===== スワイプで日付を切り替え =====
 let sx = null, sy = 0;
+// リストの予定を横になぞる：右へ＝完了、左へ＝次の日に移す（日の切り替えより優先）
+let swLi = null;
 document.querySelector("main").addEventListener("touchstart", e => {
   if (tab !== "plan" || e.target.closest("input, textarea, svg")) { sx = null; return; } // 入力中や円グラフの上では切り替えない
   sx = e.touches[0].clientX; sy = e.touches[0].clientY;
+  swLi = e.target.closest("#list li[data-li]");
+}, { passive: true });
+document.querySelector("main").addEventListener("touchmove", e => {
+  if (!swLi || sx === null) return;
+  const dx = e.touches[0].clientX - sx, dy = e.touches[0].clientY - sy;
+  if (Math.abs(dy) > Math.abs(dx)) { swLi.style.transform = ""; swLi.className = swLi.className.replace(/ ?sw-\w+/g, ""); return; } // 縦のスクロール
+  swLi.style.transform = `translateX(${Math.max(-120, Math.min(120, dx))}px)`;
+  swLi.classList.toggle("sw-done", dx > 30); swLi.classList.toggle("sw-move", dx < -30);
 }, { passive: true });
 document.querySelector("main").addEventListener("touchend", e => {
   if (sx === null) return;
   const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
   sx = null;
+  if (swLi) {
+    const li = swLi, it = items.find(x => x.id === Number(li.dataset.li));
+    swLi = null; li.style.transform = ""; li.classList.remove("sw-done", "sw-move");
+    if (Math.abs(dx) > 90 && Math.abs(dy) < 50 && it) {
+      if (dx > 0 && !it.done) li.querySelector("[data-chk]").click();
+      else if (dx < 0 && !it.done) { const m = moveToNext(it); if (m) toast(m, false); }
+    }
+    return;
+  }
   if (Math.abs(dx) > 70 && Math.abs(dy) < 50) show(shift(cur, dx < 0 ? 1 : -1)); // 左へなぞる＝次の日
 }, { passive: true });
 
