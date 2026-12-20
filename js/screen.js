@@ -59,6 +59,11 @@ function welcomeHtml() {
       <div class="acts">${Object.keys(PRESETS).map(n => `<button data-start="${esc(n)}">${esc(n)}</button>`).join("")}</div>
       <div class="acts"><button data-bulk>まとめて入力</button><button data-new>自分で1つ追加</button></div></div>`;
 }
+// 明日の最初の予定（今日の予定がもうないときに、心の準備用に出す）
+function tmrText() {
+  const t = (days[shift(today, 1)] || []).slice().sort((a, b) => a.start - b.start)[0];
+  return t ? `<br>明日の最初：<b style="color:var(--ink)">${toHHMM(t.start)} ${esc(t.title)}</b>` : "";
+}
 function drawNow() {
   const box = $("nowBox");
   box.hidden = cur !== today;
@@ -85,7 +90,7 @@ function drawNow() {
     html += `<div class="sub">今の予定</div><b>予定なし</b>`;
   }
   html += nx ? `<div class="sub" style="margin-top:8px">次：<b style="font-size:15px;color:var(--ink)">${esc(nx.title)}</b> ${toHHMM(nx.start)}〜（あと ${dur(nx.start - n)}）</div>`
-             : `<div class="sub" style="margin-top:8px">このあとの予定はありません</div>`;
+             : `<div class="sub" style="margin-top:8px">このあとの予定はありません${tmrText()}</div>`;
   if (!c && nx && nx.as == null) html += `<div class="nowacts"><button data-act="start" data-aid="${nx.id}">▶「${esc(nx.title)}」を今から始めた</button></div>`;
   if (!html.includes('id="tmOpen"')) html += `<div class="nowacts"><button id="tmOpen">⏱ 集中タイマー <span id="tmBadge" hidden></span></button></div>`;
   if (!c) { // 今は予定がない → よく使う名前で「今から始める」
