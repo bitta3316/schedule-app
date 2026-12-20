@@ -377,6 +377,20 @@ $("msg").addEventListener("click", e => {
   $("end").value = toInput(Number(e.target.dataset.e));
   $("form").requestSubmit();
 });
+// 日をまたぐ予定（例：睡眠 23:00〜7:00）は、この日の 23:00〜24:00 と次の日の 0:00〜7:00 に分けて入れる
+function splitOvernight(title, s, en) {
+  const t = shift(cur, 1), tm = days[t] || [];
+  const a = items.find(x => s < x.end && x.start < 1440), b = tm.find(x => x.start < en);
+  if (a || b) { $("msg").textContent = `日をまたぐ予定です。${a ? `この日の「${a.title}」` : `次の日の「${b.title}」`}と重なるので入れられません`; return; }
+  snap();
+  undo.other = { key: t, items: tm.map(x => ({ ...x })) };
+  const note = $("itemNote").value.trim().slice(0, 200);
+  items.push({ id: newId(), title, start: s, end: 1440, color, note, done: false });
+  days[t] = [...tm, { id: newId(), title, start: 0, end: en, color, note, done: false }];
+  $("dlg").close();
+  render();
+  toast(`日をまたぐので、${toHHMM(s)}〜24:00 と 次の日 0:00〜${toHHMM(en)} に分けて入れました`);
+}
 $("form").addEventListener("submit", e => {
   e.preventDefault();
   const title = $("title").value.trim();
@@ -384,6 +398,7 @@ $("form").addEventListener("submit", e => {
   let en = toMin($("end").value);
   if (en === 0 && s > 0) en = 1440; // 終了 0:00 は「24:00」とみなす
   if (!title) { $("msg").textContent = "予定の名前を入れてください"; return; }
+  if (en < s && !editId) return splitOvernight(title, s, en);
   if (en <= s) { $("msg").textContent = "終了は開始より後にしてください"; return; }
   const hit = items.find(it => it.id !== editId && s < it.end && it.start < en);
   if (hit) {
