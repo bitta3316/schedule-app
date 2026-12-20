@@ -75,9 +75,10 @@ $("catEdit").addEventListener("change", e => {
 });
 
 // ===== 先週のまとめ =====
-function weekSum(ws) {
+// ws から n 日分の記録を合計する（週のまとめ・月のまとめで使う）
+function weekSum(ws, n = 7) {
   const s = { done: 0, total: 0, xp: 0, days: 0, cm: Array(PALETTE.length).fill(0), best: null, moods: [] };
-  for (let i = 0; i < 7; i++) {
+  for (let i = 0; i < n; i++) {
     const k = shift(ws, i), r = archive[k];
     if (moods[k]) s.moods.push(moods[k]);
     if (!r) continue;
@@ -89,16 +90,32 @@ function weekSum(ws) {
   }
   return s;
 }
-function diff(a, b, unit = "") {
+function diff(a, b, unit = "", vs = "先々週") {
   if (!b) return "";
   const d = a - b;
-  return d ? `<span class="${d > 0 ? "up" : "down"}">先々週より ${d > 0 ? "+" : "−"}${Math.abs(d)}${unit}</span>` : `<span class="sub" style="font-size:12px">先々週と同じ</span>`;
+  return d ? `<span class="${d > 0 ? "up" : "down"}">${vs}より ${d > 0 ? "+" : "−"}${Math.abs(d)}${unit}</span>` : `<span class="sub" style="font-size:12px">${vs}と同じ</span>`;
 }
 function openReport() {
-  const ws = shift(weekStart(), -7), s = weekSum(ws), p = weekSum(shift(ws, -7));
+  const ws = shift(weekStart(), -7);
   $("repTitle").textContent = `先週のまとめ（${dayLabel(ws)}〜${dayLabel(shift(ws, 6))}）`;
+  repBody(weekSum(ws), weekSum(shift(ws, -7)), "先々週", "先週の記録はまだありません。今週の分は、来週ここで見られます。");
+  $("report").showModal();
+}
+// 月のまとめ：mo は「今月から何か月前か」（0＝今月）
+function openMonth(mo = 0) {
+  const [y, m] = today.split("-").map(Number), d = new Date(y, m - 1 - mo, 1);
+  const first = dateKey(d), n = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+  const pd = new Date(d.getFullYear(), d.getMonth() - 1, 1), pn = new Date(pd.getFullYear(), pd.getMonth() + 1, 0).getDate();
+  $("repTitle").textContent = `${d.getFullYear()}年${d.getMonth() + 1}月のまとめ`;
+  repBody(weekSum(first, n), weekSum(dateKey(pd), pn), "前の月", "この月の記録はありません。");
+  $("repBody").insertAdjacentHTML("beforeend", `<div class="acts" style="margin-top:10px">
+    <button data-mo="${mo + 1}" style="flex:1">◀ 前の月</button>${mo ? `<button data-mo="${mo - 1}" style="flex:1">次の月 ▶</button>` : ""}</div>`);
+  if (!$("report").open) $("report").showModal();
+}
+$("repBody").addEventListener("click", e => { const b = e.target.closest("[data-mo]"); if (b) openMonth(Number(b.dataset.mo)); });
+function repBody(s, p, vs, empty) {
   if (!s.total && !s.xp) {
-    $("repBody").innerHTML = `<p class="sub">先週の記録はまだありません。今週の分は、来週ここで見られます。</p>`;
+    $("repBody").innerHTML = `<p class="sub">${empty}</p>`;
   } else {
     const rate = s.total ? Math.round(s.done / s.total * 100) : 0, pr = p.total ? Math.round(p.done / p.total * 100) : 0;
     const max = Math.max(60, ...s.cm);
@@ -106,16 +123,16 @@ function openReport() {
       <div class="meter"><i style="width:${s.cm[i] / max * 100}%;background:${PALETTE[i]}"></i></div><span class="r">${dur(s.cm[i])}</span></li>` : "").join("");
     const mood = s.moods.length ? (s.moods.reduce((a, b) => a + b, 0) / s.moods.length).toFixed(1) : "—";
     $("repBody").innerHTML = `<div class="big3">
-        <div><b>${s.done}</b><span class="sub">完了した予定</span>${diff(s.done, p.done, "件")}</div>
-        <div><b>${rate}%</b><span class="sub">達成率</span>${diff(rate, pr, "%")}</div>
-        <div><b>+${s.xp}</b><span class="sub">XP</span>${diff(s.xp, p.xp)}</div></div>
+        <div><b>${s.done}</b><span class="sub">完了した予定</span>${diff(s.done, p.done, "件", vs)}</div>
+        <div><b>${rate}%</b><span class="sub">達成率</span>${diff(rate, pr, "%", vs)}</div>
+        <div><b>+${s.xp}</b><span class="sub">XP</span>${diff(s.xp, p.xp, "", vs)}</div></div>
       <div class="sub">記録した日 ${s.days}日・平均満足度 ${mood}</div>
       ${s.best ? `<p style="margin:8px 0">いちばん良かった日：<b>${dayLabel(s.best[0])}</b>（${s.best[2]}/${s.best[3]} 完了）</p>` : ""}
       ${cats ? `<div class="sub" style="font-weight:600">カテゴリ別の時間</div><ul class="cats">${cats}</ul>` : ""}`;
   }
-  $("report").showModal();
 }
 $("reportBtn").addEventListener("click", openReport);
+$("monthBtn").addEventListener("click", () => openMonth(0));
 $("repClose").addEventListener("click", () => $("report").close());
 
 // ===== 今日の満足度 =====
