@@ -78,7 +78,8 @@ function drawNow() {
       <div class="meter"><i style="width:${pct}%;background:${c.color}"></i></div>
       <div class="sub">${toHHMM(c.start)}〜${toHHMM(c.end)}・あと ${dur(c.end - n)}${c.as != null ? `・${toHHMM(c.as)}に開始` : ""}</div>`;
     if (!c.done) html += `<div class="nowacts">${c.as == null ? `<button data-act="start" data-aid="${c.id}">▶ 始めた</button>` : ""}
-      <button data-act="done" data-aid="${c.id}" style="flex:1">✓ 終わった</button></div>`;
+      <button data-act="done" data-aid="${c.id}" style="flex:1">✓ 終わった</button></div>
+      <div class="chips" style="margin-top:6px"><span class="sub" style="align-self:center">のばす：</span>${[5, 15, 30].map(m => `<button data-ext="${m}" data-aid="${c.id}">＋${m}分</button>`).join("")}</div>`;
   } else {
     html += `<div class="sub">今の予定</div><b>予定なし</b>`;
   }
@@ -416,9 +417,28 @@ $("toastBtn").addEventListener("click", () => {
 });
 
 // ===== リストと円グラフの操作 =====
+// 今の予定を d 分のばす。後ろの予定は、重なる分だけ順番に押し出す（すき間があればそこで止まる）
+function extend(id, d) {
+  const it = items.find(x => x.id === id), after = items.filter(x => x.start >= it.end).sort((a, b) => a.start - b.start);
+  let end = it.end + d;
+  const moves = [];
+  for (const x of after) {
+    if (x.start >= end) break;           // すき間で吸収できた
+    const push = end - x.start;
+    moves.push([x, push]);
+    end = x.end + push;
+  }
+  if (end > 1440) { toast("24時を過ぎるので、のばせません", false); return; }
+  snap();
+  it.end += d;
+  for (const [x, push] of moves) { x.start += push; x.end += push; }
+  render();
+  toast(`「${it.title}」を${d}分のばしました` + (moves.length ? `（後ろの${moves.length}件もずらしました）` : ""));
+}
 $("nowBox").addEventListener("click", e => {
-  const t = e.target.closest("[data-start],[data-bulk],[data-new],[data-now],[data-act],[data-late]");
+  const t = e.target.closest("[data-start],[data-bulk],[data-new],[data-now],[data-act],[data-late],[data-ext]");
   if (!t) return;
+  if (t.dataset.ext) return extend(Number(t.dataset.aid), Number(t.dataset.ext));
   if (t.dataset.late) return document.querySelector(`[data-chk="${t.dataset.late}"]`).click(); // チェック忘れ → リストのチェックと同じ
   if (t.dataset.now !== undefined) return startNow(t.dataset.now);
   if (t.dataset.act) {
