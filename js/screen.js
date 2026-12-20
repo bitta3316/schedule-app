@@ -236,6 +236,7 @@ function openSheet(it, start) {
   $("dlgTitle").textContent = it ? "予定を編集" : "予定を追加";
   $("del").hidden = !it;
   $("shiftBox").hidden = !it;
+  $("moveBtn").hidden = !it || it.done;
   $("fitBtn").hidden = !(it && it.as != null && it.doneAt != null && it.doneAt > it.as);
   H = history();
   $("hist").innerHTML = Object.keys(H).map(t => `<option value="${esc(t)}">`).join("");
@@ -292,6 +293,22 @@ $("favs").addEventListener("click", e => {
   if (!b) return;
   $("title").value = b.dataset.fav;
   $("title").dispatchEvent(new Event("input"));
+});
+
+// 次の日に移す：同じ時刻があいていればそこ、なければその後（それもなければ朝から）の空きへ
+$("moveBtn").addEventListener("click", () => {
+  const it = items.find(x => x.id === editId), len = it.end - it.start, t = shift(cur, 1), tm = days[t] || [];
+  const free = s => [s, ...tm.map(x => x.end).filter(e => e > s)].sort((a, b) => a - b)
+    .find(v => v + len <= 1440 && !tm.some(x => v < x.end && x.start < v + len));
+  const s = free(it.start) ?? free(0);
+  if (s === undefined) { $("msg").textContent = "次の日にあいている時間がありません"; return; }
+  snap();
+  undo.other = { key: t, items: tm.map(x => ({ ...x })) };
+  items = items.filter(x => x !== it);
+  days[t] = [...tm, { id: newId(), title: it.title, start: s, end: s + len, color: it.color, note: it.note, done: false }];
+  $("dlg").close();
+  render();
+  toast(`「${it.title}」を ${dayLabel(t)} ${toHHMM(s)} に移しました`);
 });
 
 // 複製：同じ長さで、この予定のすぐ後に入れる
@@ -387,6 +404,7 @@ $("toastBtn").addEventListener("click", () => {
   if (undo) {
     if (undo.key === cur) items = undo.items;
     else days[undo.key] = undo.items;
+    if (undo.other) { if (undo.other.items.length) days[undo.other.key] = undo.other.items; else delete days[undo.other.key]; } // 次の日に移したとき
     undo = null;
     render();
   }
