@@ -206,3 +206,8 @@ textarea { width: 100%; min-height: 80px; font-family: inherit; font-size: 16px;
 .wkrow.axis { min-height: 0; }
 .wkrow .ticks { display: flex; justify-content: space-between; font-size: 10px; color: var(--sub); }
 .wkrow .ticks i { font-style: normal; }
+/* 広い画面（パソコン・タブレットの横向き）：2列に並べる。セクションは途中で分けない */
+@media (min-width: 900px) {
+  main { max-width: 1120px; columns: 2; column-gap: 12px; }
+  main > section:not([hidden]) { break-inside: avoid; display: inline-block; width: 100%; }
+}
