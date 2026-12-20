@@ -158,6 +158,7 @@ function checkMissions() {
       gain(xp);
     }
   }
+  checkWch();
   // 3つ全部クリアした日は、おやすみ券を1枚（2枚まで）
   if (got.length >= 3 && game.ticketDay !== today) {
     game.ticketDay = today;
@@ -171,7 +172,37 @@ function drawMissions() {
     const [v, goal] = f(c), ok = got.includes(id);
     return `<li class="${ok ? "ok" : ""}"><span class="mk">${ok ? "✓" : "○"}</span><span class="n">${label.replace("（%）", "")}</span>
       <span class="r">${Math.min(v, goal)}/${goal}${id === "rate80" ? "%" : ""}</span><span class="xp">+${xp}</span></li>`;
-  }).join("");
+  }).join("") + wchHtml();
+}
+
+// ===== 週のチャレンジ：週ごとに1つ。先週の記録をもとに、少しだけ上の目標にする =====
+const WCH_XP = 150;
+function weekChallenge() {
+  const ws = weekStart(), last = weekSum(shift(ws, -7)), r = seeded(ws + "wch")();
+  const wk = []; for (let i = 0; i < 7; i++) { const k = shift(ws, i); if (k <= today) wk.push(...(days[k] || [])); }
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  if (r < 0.4) { // いちばん時間を使ったカテゴリ（睡眠・その他を除く）
+    const c = last.cm.map((v, i) => [v, i]).filter(([, i]) => i !== 7 && i !== 8).sort((a, b) => b[0] - a[0])[0];
+    const i = c[0] ? c[1] : 0, goal = clamp(Math.round(c[0] * 1.1 / 60), 3, 40);
+    const v = Math.floor(wk.filter(x => x.done && catOf(x) === i).reduce((a, x) => a + x.end - x.start, 0) / 60);
+    return { label: `今週「${settings.cats[i]}」を${goal}時間`, v, goal };
+  }
+  if (r < 0.7) { const goal = clamp(Math.round(last.done * 1.1), 10, 100); return { label: `今週 予定を${goal}件完了`, v: wk.filter(x => x.done).length, goal }; }
+  if (r < 0.9) { const goal = clamp(Math.round(last.done * 0.5), 5, 50); return { label: `今週 時間内に完了を${goal}件`, v: wk.filter(x => x.done && x.ontime).length, goal }; }
+  return { label: "今週 パーフェクトの日を2日", v: game.perfect.filter(k => k >= ws).length, goal: 2 };
+}
+function wchHtml() {
+  const c = weekChallenge(), ok = (game.wch || {})[weekStart()];
+  return `<li class="wch ${ok ? "ok" : ""}"><span class="mk">${ok ? "🏆" : "🎯"}</span><span class="n">${c.label}</span>
+    <span class="r">${Math.min(c.v, c.goal)}/${c.goal}</span><span class="xp">+${WCH_XP}</span></li>`;
+}
+function checkWch() {
+  const ws = weekStart(), c = weekChallenge();
+  game.wch ||= {};
+  if (game.wch[ws] || c.v < c.goal) return;
+  game.wch = { [ws]: 1 }; // 今週の分だけ覚えておけばよい
+  game.wchCount = (game.wchCount || 0) + 1;
+  setTimeout(() => { toast(`週のチャレンジ達成！ +${WCH_XP} XP`, false); gain(WCH_XP); confetti(); }, 600);
 }
 // テーマ色：[名前, 解放されるレベル, 色]
 const THEMES = [["青", 1, "#2f6fec"], ["緑", 3, "#2b9a66"], ["オレンジ", 5, "#e8590c"], ["紫", 8, "#7048e8"], ["ピンク", 12, "#d6336c"], ["黒", 16, "#212529"]];

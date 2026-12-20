@@ -224,3 +224,4 @@ textarea { width: 100%; min-height: 80px; font-family: inherit; font-size: 16px;
 .cbar i { display: block; height: 100%; }
 .clg { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 13px; color: var(--sub); margin-bottom: 6px; }
 .clg b { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 4px; }
+.mis li.wch { border-top: 1px dashed var(--line); margin-top: 4px; padding-top: 6px; }
