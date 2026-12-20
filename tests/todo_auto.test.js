@@ -13,5 +13,9 @@ const { chromium, devices } = require('playwright');
   await p.click('#todoAuto'); console.log('toast:', await p.textContent('#toastText'));
   console.log('items:', await p.evaluate(()=>items.map(x=>x.title+toHHMM(x.start)+'-'+toHHMM(x.end)+':'+settings.cats[catOf(x)]).join(' ')), '| todos:', await p.evaluate(()=>todos.length));
   await p.click('#toastBtn'); console.log('undo:', await p.evaluate(()=>items.length+' items, '+todos.length+' todos'));
+  // すき間を使い切る：30分のすき間と60分のすき間に、60分→25分の順で入れる
+  await p.evaluate(()=>{ items.length=0; items.push({id:1,title:'A',start:600,end:630,color:PALETTE[7],done:false},{id:2,title:'B',start:660,end:720,color:PALETTE[7],done:false},{id:3,title:'C',start:780,end:1440,color:PALETTE[7],done:false});
+    todos=[{id:7,title:'長いこと'},{id:8,title:'短いこと'}]; window.pastTitles=()=>({'長いこと':{len:60,color:PALETTE[7]},'短いこと':{len:25,color:PALETTE[7]}}); render(); autoTodos(); });
+  console.log('fit:', await p.evaluate(()=>items.filter(x=>x.title.endsWith('こと')).map(x=>x.title+toHHMM(x.start)).join(' ')), '| left:', await p.evaluate(()=>todos.length));
   console.log('errors', errs); await b.close();
 })();

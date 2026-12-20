@@ -68,14 +68,14 @@ function autoTodos() {
   const H = pastTitles(), from = Math.ceil(nowMin() / 5) * 5;
   snap();
   undo.todos = todos.map(t => ({ ...t }));
-  let at = from, n = 0;
+  let n = 0;
   for (const t of [...todos]) {
-    const len = H[t.title]?.len || 30, s = freeSlot(at, len, items);
-    if (s === null) break;
+    const len = H[t.title]?.len || 30, s = freeSlot(from, len, items); // 毎回「今」から探すので、前のすき間も使える
+    if (s === null) continue; // 入らないものは残して、次の（短い）ものを試す
     const g = guessCat(t.title);
     items.push({ id: newId(), title: t.title, start: s, end: s + len, color: H[t.title]?.color || PALETTE[g >= 0 ? g : 7], note: "", done: false });
     todos = todos.filter(x => x !== t);
-    at = s + len; n++;
+    n++;
   }
   put(TODO_KEY, todos);
   render();
