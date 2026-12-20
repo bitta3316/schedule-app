@@ -321,7 +321,51 @@ $("list").addEventListener("click", e => {
     render();
   }
 });
+// 円グラフの予定をドラッグして、時刻を動かす（長さはそのまま・5分単位・ほかの予定とは重ならない）
+let drag = null, dragDone = false;
+function chartMin(e) { // 画面の座標 → 0:00 からの分（角度から）
+  const r = $("chart").getBoundingClientRect();
+  let a = Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2)) + Math.PI / 2;
+  if (a < 0) a += Math.PI * 2;
+  return a / (Math.PI * 2) * 1440;
+}
+$("chart").addEventListener("pointerdown", e => {
+  const p = e.target.closest("[data-id]");
+  if (!p) return;
+  const it = items.find(x => x.id === Number(p.dataset.id));
+  drag = { it, m0: chartMin(e), s0: it.start, e0: it.end, d: 0, pid: e.pointerId };
+});
+$("chart").addEventListener("touchmove", e => { if (drag) e.preventDefault(); }, { passive: false }); // ドラッグ中は画面をスクロールさせない
+$("chart").addEventListener("pointermove", e => {
+  if (!drag) return;
+  if (e.pointerType === "mouse" && !e.buttons) { endDrag(true); return; } // ボタンを離したのに気づけなかったとき
+  let d = chartMin(e) - drag.m0;
+  if (d > 720) d -= 1440; if (d < -720) d += 1440; // 0時をまたいだとき
+  d = Math.round(d / 5) * 5;
+  const len = drag.e0 - drag.s0, s = Math.max(0, Math.min(1440 - len, drag.s0 + d));
+  if (s - drag.s0 === drag.d || items.some(x => x !== drag.it && s < x.end && x.start < s + len)) return;
+  // 動き始めてから指をつかまえる（最初からつかまえると、ただのタップの行き先が変わってしまう）
+  if (!$("chart").hasPointerCapture(drag.pid)) $("chart").setPointerCapture(drag.pid);
+  drag.d = s - drag.s0;
+  drag.it.start = s; drag.it.end = s + len;
+  drawChart();
+});
+function endDrag(ok) {
+  if (!drag) return;
+  const { it, s0, e0, d } = drag;
+  drag = null;
+  if (!d) return;
+  // 指を離した直後の click（強調表示）はしない。ドラッグ中に描き直すと click が来ないこともあるので、少ししたら戻す
+  dragDone = true; setTimeout(() => { dragDone = false; }, 100);
+  const s = it.start, e = it.end;
+  it.start = s0; it.end = e0; snap(); // 取り消し用に、動かす前の形を残す
+  if (ok) { it.start = s; it.end = e; toast(`「${it.title}」を ${toHHMM(s)}〜${toHHMM(e)} に動かしました`); }
+  render();
+}
+addEventListener("pointerup", () => endDrag(true)); // グラフの外で離しても終わらせる
+$("chart").addEventListener("pointercancel", () => endDrag(false));
 $("chart").addEventListener("click", e => {
+  if (dragDone) { dragDone = false; return; }
   const p = e.target.closest("[data-id]");
   if (!p) return addAtChart(e);
   const li = document.querySelector(`[data-li="${p.dataset.id}"]`);

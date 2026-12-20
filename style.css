@@ -237,3 +237,4 @@ textarea { width: 100%; min-height: 80px; font-family: inherit; font-size: 16px;
 #list li[data-li] { transition: transform .15s; }
 #list li.sw-done { box-shadow: inset 6px 0 0 #2b9a66; background: color-mix(in srgb, #2b9a66 15%, var(--card)); }
 #list li.sw-move { box-shadow: inset -6px 0 0 var(--pri); background: color-mix(in srgb, var(--pri) 15%, var(--card)); }
+#chart path[data-id] { cursor: grab; touch-action: none; }
