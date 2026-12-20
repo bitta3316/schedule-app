@@ -79,14 +79,15 @@ function drawNow() {
       <div class="sub">${toHHMM(c.start)}〜${toHHMM(c.end)}・あと ${dur(c.end - n)}${c.as != null ? `・${toHHMM(c.as)}に開始` : ""}</div>`;
     if (!c.done) html += `<div class="nowacts">${c.as == null ? `<button data-act="start" data-aid="${c.id}">▶ 始めた</button>` : ""}
       <button data-act="done" data-aid="${c.id}" style="flex:1">✓ 終わった</button></div>
-      <div class="chips" style="margin-top:6px"><span class="sub" style="align-self:center">のばす：</span>${[5, 15, 30].map(m => `<button data-ext="${m}" data-aid="${c.id}">＋${m}分</button>`).join("")}</div>`;
+      <div class="chips" style="margin-top:6px">${[5, 15, 30].map(m => `<button data-ext="${m}" data-aid="${c.id}" aria-label="${m}分のばす">＋${m}分</button>`).join("")}
+        <button id="tmOpen" style="margin-left:auto" aria-label="集中タイマー">⏱ タイマー <span id="tmBadge" hidden></span></button></div>`;
   } else {
     html += `<div class="sub">今の予定</div><b>予定なし</b>`;
   }
   html += nx ? `<div class="sub" style="margin-top:8px">次：<b style="font-size:15px;color:var(--ink)">${esc(nx.title)}</b> ${toHHMM(nx.start)}〜（あと ${dur(nx.start - n)}）</div>`
              : `<div class="sub" style="margin-top:8px">このあとの予定はありません</div>`;
   if (!c && nx && nx.as == null) html += `<div class="nowacts"><button data-act="start" data-aid="${nx.id}">▶「${esc(nx.title)}」を今から始めた</button></div>`;
-  html += `<div class="nowacts"><button id="tmOpen">⏱ 集中タイマー <span id="tmBadge" hidden></span></button></div>`;
+  if (!html.includes('id="tmOpen"')) html += `<div class="nowacts"><button id="tmOpen">⏱ 集中タイマー <span id="tmBadge" hidden></span></button></div>`;
   if (!c) { // 今は予定がない → よく使う名前で「今から始める」
     const cnt = {};
     for (const k of Object.keys(days)) for (const x of days[k]) cnt[x.title] = (cnt[x.title] || 0) + 1;
