@@ -25,7 +25,7 @@ function save() {
 }
 
 // ===== 画面を描く =====
-function show(key) { cur = key; items = days[cur] || []; render(); }
+function show(key) { applyReps(key); cur = key; items = days[cur] || []; render(); }
 function render() { items.sort((a, b) => a.start - b.start); save(); refresh(); }
 // ホーム画面のアイコンに、今日の残りの予定の数を出す（対応している端末だけ。iPhone は通知の許可が必要）
 function drawBadge() {
@@ -262,6 +262,7 @@ function openSheet(it, start) {
   $("del").hidden = !it;
   $("shiftBox").hidden = !it;
   $("moveBtn").hidden = !it || it.done;
+  if (it) $("repBtn").textContent = repOf(it) ? `毎週${WEEK[dow(cur)]}曜日のくり返しをやめる` : `毎週${WEEK[dow(cur)]}曜日にくり返す`;
   $("fitBtn").hidden = !(it && it.as != null && it.doneAt != null && it.doneAt > it.as);
   H = pastTitles();
   $("hist").innerHTML = Object.keys(H).map(t => `<option value="${esc(t)}">`).join("");
@@ -318,6 +319,24 @@ $("favs").addEventListener("click", e => {
   if (!b) return;
   $("title").value = b.dataset.fav;
   $("title").dispatchEvent(new Event("input"));
+});
+
+// くり返し：この予定（名前・時刻・曜日が同じ）を毎週入れる／やめる
+function repOf(it) { return (settings.reps || []).find(r => r.title === it.title && r.start === it.start && r.dow === dow(cur)); }
+$("repBtn").addEventListener("click", () => {
+  const it = items.find(x => x.id === editId), r = repOf(it);
+  if (r) settings.reps = settings.reps.filter(x => x !== r);
+  else {
+    (settings.reps ||= []).push({ title: it.title, start: it.start, end: it.end, color: it.color, dow: dow(cur) });
+    // これから先の同じ曜日（もう開いた日も含めて）に入れ直せるよう、記録を消す
+    for (const d of Object.keys(repDone)) if (d > cur && dow(d) === dow(cur)) delete repDone[d];
+    put(REP_KEY, repDone);
+    for (let i = 1; i <= 7; i++) applyReps(shift(today, i));
+  }
+  put(SET_KEY, settings);
+  $("dlg").close();
+  render();
+  toast(r ? `「${it.title}」のくり返しをやめました（入っている予定はそのまま）` : `「${it.title}」を毎週${WEEK[dow(cur)]}曜日 ${toHHMM(it.start)} にくり返します`, false);
 });
 
 // 次の日に移す：同じ時刻があいていればそこ、なければその後（それもなければ朝から）の空きへ

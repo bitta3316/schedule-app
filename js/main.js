@@ -2,6 +2,9 @@
 // ※ ファイルは index.html に書いた順に読み込まれ、すべてのファイルで変数と関数を共有します。
 "use strict";
 
+// くり返し予定を、今日から1週間分入れておく（「この週の予定」に出るように）
+for (let i = 0; i < 7; i++) applyReps(shift(today, i));
+
 // 前の版から使っている人のために、今ある日のデータを記録に入れておく
 // （main.js は最後に読み込まれるので、ほかのファイルの関数はすべて使える）
 for (const k of Object.keys(days)) archiveDay(k);

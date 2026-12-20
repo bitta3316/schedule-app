@@ -37,6 +37,19 @@ let undo = null;   // 取り消し用：{ key: 日付, items: 変更前の予定
 // 小さな保存ヘルパー（get と put は下で定義。関数宣言は先に使える）
 function get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }
 function put(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+// くり返し予定：settings.reps = [{ title, start, end, color, dow }]。入れた日は REP_KEY に記録（消した予定が戻ってこないように）
+const REP_KEY = "schedule-rep-done";
+let repDone = get(REP_KEY, {});
+function applyReps(k) {
+  if (k < today || repDone[k] || !(settings.reps || []).length) return;
+  const a = days[k] || [];
+  for (const r of settings.reps) if (r.dow === dow(k) && !a.some(x => r.start < x.end && x.start < r.end))
+    a.push({ id: newId(), title: r.title, start: r.start, end: r.end, color: r.color, note: "", done: false });
+  if (a.length) days[k] = a;
+  repDone[k] = 1;
+  for (const d of Object.keys(repDone)) if (d < today) delete repDone[d];
+  put(REP_KEY, repDone);
+}
 const NOTE_KEY = "schedule-notes", TODO_KEY = "schedule-todos", TDAY_KEY = "schedule-tpl-days", AUTO_KEY = "schedule-auto";
 let notes = get(NOTE_KEY, {});     // { "2026-12-18": "メモ" }
 let todos = get(TODO_KEY, []);     // [{ id, title }]

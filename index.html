@@ -130,6 +130,7 @@
     <div class="sub" id="catName"></div>
     <div id="shiftBox"><div class="sub">この予定から後ろを全部ずらす（早く終わったら −、遅れたら ＋）</div><div class="chips" id="shifts"></div>
       <button type="button" id="dupBtn" style="margin-top:8px;width:100%">この予定のすぐ後に複製する</button>
+      <button type="button" id="repBtn" style="margin-top:8px;width:100%"></button>
       <button type="button" id="moveBtn" style="margin-top:8px;width:100%">次の日に移す（今日できなかったとき）</button>
       <button type="button" id="fitBtn" style="margin-top:8px;width:100%">実際の時刻に合わせて予定を直す</button></div>
     <p id="msg"></p>
@@ -161,6 +162,9 @@
     <ul id="tplList" class="tpl"></ul>
     <div class="sub">見本から追加（追加したあと、自由に直せます）</div>
     <div class="chips" id="presets"></div>
+    <h3>くり返し予定</h3>
+    <div class="sub">予定を開いて「毎週○曜日にくり返す」を押すと、ここに並びます。</div>
+    <ul class="habit" id="repList"></ul>
     <h3>カウントダウン</h3>
     <div class="sub">テストや大会などの日を入れると、「今の予定」の上に「あと○日」が出ます（近い順に2つまで）。</div>
     <ul class="habit" id="cdList"></ul>
