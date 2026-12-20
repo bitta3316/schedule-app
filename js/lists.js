@@ -59,8 +59,29 @@ function drawTodo() {
   $("todoCount").textContent = todos.length ? todos.length + "件" : "";
   $("todoList").innerHTML = todos.map(t => `<li><span class="n">${esc(t.title)}</span>
     <button data-plan="${t.id}">時間を決める</button>
-    <button data-tdone="${t.id}" aria-label="完了">✓</button></li>`).join("");
+    <button data-tdone="${t.id}" aria-label="完了">✓</button></li>`).join("")
+    + (todos.length ? `<li style="border:0"><button id="todoAuto" style="width:100%">今日の空き時間に全部入れる（1件30分）</button></li>` : "");
 }
+// やることを、今からの空き時間に順番に入れる（名前から色とカテゴリを決める・取り消せる）
+function autoTodos() {
+  if (cur !== today) show(today);
+  const H = pastTitles(), from = Math.ceil(nowMin() / 5) * 5;
+  snap();
+  undo.todos = todos.map(t => ({ ...t }));
+  let at = from, n = 0;
+  for (const t of [...todos]) {
+    const len = H[t.title]?.len || 30, s = freeSlot(at, len, items);
+    if (s === null) break;
+    const g = guessCat(t.title);
+    items.push({ id: newId(), title: t.title, start: s, end: s + len, color: H[t.title]?.color || PALETTE[g >= 0 ? g : 7], note: "", done: false });
+    todos = todos.filter(x => x !== t);
+    at = s + len; n++;
+  }
+  put(TODO_KEY, todos);
+  render();
+  toast(n ? `やること${n}件を今日の空き時間に入れました${todos.length ? `（入りきらない${todos.length}件は残しています）` : ""}` : "今日はもう空き時間がありません", !!n);
+}
+$("todoList").addEventListener("click", e => { if (e.target.id === "todoAuto") autoTodos(); });
 $("todoForm").addEventListener("submit", e => {
   e.preventDefault();
   const t = $("todoIn").value.trim();

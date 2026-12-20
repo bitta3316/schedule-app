@@ -265,6 +265,7 @@ $("toastBtn").addEventListener("click", () => {
   if (undo) {
     if (undo.key === cur) items = undo.items;
     else days[undo.key] = undo.items;
+    if (undo.todos) { todos = undo.todos; put(TODO_KEY, todos); } // やることを空き時間に入れたとき
     if (undo.other) { if (undo.other.items.length) days[undo.other.key] = undo.other.items; else delete days[undo.other.key]; } // 次の日に移したとき
     undo = null;
     render();

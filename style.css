@@ -247,5 +247,6 @@ textarea { width: 100%; min-height: 80px; font-family: inherit; font-size: 16px;
   .item .d { grid-column: 3; grid-row: 1 / span 2; }
   #tmOpen .lbl { display: none; }
   .acts button, .mood button { font-size: 13px; padding-left: 4px; padding-right: 4px; }
+  .week li { grid-template-columns: 5.6em minmax(0,1fr) 2.6em 3em; gap: 6px; }
   .rwf { flex-wrap: wrap; } .rwf #rwText { order: 3; flex-basis: 100%; } .rwf button { margin-left: auto; }
 }
