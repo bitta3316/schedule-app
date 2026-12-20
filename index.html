@@ -156,6 +156,12 @@
     <ul id="tplList" class="tpl"></ul>
     <div class="sub">見本から追加（追加したあと、自由に直せます）</div>
     <div class="chips" id="presets"></div>
+    <h3>カウントダウン</h3>
+    <div class="sub">テストや大会などの日を入れると、「今の予定」の上に「あと○日」が出ます（近い順に2つまで）。</div>
+    <ul class="habit" id="cdList"></ul>
+    <div id="cdForm" class="times" style="grid-template-columns:minmax(0,1fr) auto auto">
+      <input type="text" id="cdName" placeholder="例：期末テスト" maxlength="20" autocomplete="off" aria-label="名前">
+      <input type="date" id="cdDate" aria-label="日付"><button type="button" id="cdAdd">追加</button></div><!-- メニュー全体が form なので、中に form は置けない -->
     <h3>カテゴリと週の目標</h3>
     <div class="sub">予定の色がそのままカテゴリになります。目標は1週間（月〜日）に完了したい時間です。0 なら目標なし。</div>
     <div id="catEdit" style="display:grid;gap:6px"></div>

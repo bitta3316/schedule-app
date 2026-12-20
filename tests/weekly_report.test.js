@@ -12,7 +12,7 @@ const { chromium, devices } = require('playwright');
     for (let d=30; d<=30; d++) a['2026-11-30'] = [2,4,30,c]; a['2026-12-01']=[3,4,35];                // 先々週（一部、古い形式も混ぜる）
     localStorage.setItem('schedule-archive', JSON.stringify(a)); localStorage.setItem('schedule-moods', JSON.stringify({'2026-12-08':4,'2026-12-09':5}));
   });
-  await p.goto(URL); await p.waitForTimeout(1000);
+  await p.goto(URL); await p.waitForSelector('#report[open]', {timeout: 5000}).catch(()=>{}); // 負荷が高いと開くのが遅れるので、開くまで待つ
   console.log('report open:', await p.isVisible('#report'), await p.textContent('#repTitle'));
   console.log('body:', (await p.textContent('#repBody')).replace(/\s+/g,' ').trim());
   

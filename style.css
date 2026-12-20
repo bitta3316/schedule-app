@@ -196,3 +196,4 @@ textarea { width: 100%; min-height: 80px; font-family: inherit; font-size: 16px;
 .reward .x { margin-left: auto; }
 .rwf { display: flex; gap: 6px; align-items: center; width: 100%; }
 .rwf #rwLv { width: 56px; } .rwf #rwText { flex: 1; min-width: 0; }
+.cd { font-size: 14px; margin-bottom: 6px; } .cd b { color: var(--pri); }

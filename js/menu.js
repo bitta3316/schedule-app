@@ -20,7 +20,7 @@ function drawTpl() {
     <div class="wdays">${[...WEEK].map((w, i) => `<button type="button" data-wd="${i}" data-name="${esc(n)}" aria-pressed="${tplDays[i] === n}">${w}</button>`).join("")}</div></li>`).join("")
     : `<li class="sub" style="display:block;border:0">まだありません</li>`;
 }
-$("menuBtn").addEventListener("click", () => { drawTpl(); drawSettings(); drawCatEdit(); menuMsg(""); $("menu").showModal(); });
+$("menuBtn").addEventListener("click", () => { drawTpl(); drawSettings(); drawCatEdit(); drawCd(); menuMsg(""); $("menu").showModal(); });
 $("menuClose").addEventListener("click", () => $("menu").close());
 $("menu").addEventListener("click", e => { if (e.target === $("menu")) $("menu").close(); });
 
@@ -108,4 +108,30 @@ $("bkLoad").addEventListener("click", () => {
   $("bkText").value = "";
   drawTpl(); show(cur);
   menuMsg(`読み込みました（${n}日分）`);
+});
+
+// ===== カウントダウン：settings.cd = [{ name, date }] =====
+function daysTo(k) { const [a, b] = [k, today].map(x => new Date(x + "T00:00")); return Math.round((a - b) / 86400000); }
+function cdHtml() {
+  const up = (settings.cd || []).filter(x => daysTo(x.date) >= 0).sort((a, b) => a.date < b.date ? -1 : 1).slice(0, 2);
+  return up.map(x => { const d = daysTo(x.date);
+    return `<div class="cd">📅 ${esc(x.name)}${d ? `まで <b>あと${d}日</b>` : ` <b>今日です！</b>`}</div>`; }).join("");
+}
+function drawCd() {
+  settings.cd = (settings.cd || []).filter(x => daysTo(x.date) >= 0); // 過ぎた日は消す
+  $("cdList").innerHTML = settings.cd.map((x, i) => `<li><span class="n">${esc(x.name)}（${dayLabel(x.date)}・あと${daysTo(x.date)}日）</span>
+    <button class="x" data-cdel="${i}" aria-label="削除">×</button></li>`).join("");
+}
+$("cdAdd").addEventListener("click", () => {
+  const name = $("cdName").value.trim(), date = $("cdDate").value;
+  if (!name || !date) { toast("名前と日付を入れてください", false); return; }
+  if (daysTo(date) < 0) { toast("今日より後の日にしてください", false); return; }
+  (settings.cd ||= []).push({ name, date });
+  put(SET_KEY, settings); $("cdName").value = ""; drawCd(); refresh();
+});
+$("cdList").addEventListener("click", e => {
+  const i = e.target.dataset.cdel;
+  if (i === undefined) return;
+  settings.cd.splice(Number(i), 1);
+  put(SET_KEY, settings); drawCd(); refresh();
 });

@@ -110,7 +110,7 @@ function drawNow() {
       ${moods[today] ? "" : `<div class="sub">下の「この日の満足度」も付けておきましょう（+5 XP）</div>`}
       <div class="nowacts"><button id="toTomorrow" style="flex:1">明日の予定を立てる ▶</button></div></div>`;
   }
-  box.innerHTML = html;
+  box.innerHTML = cdHtml() + html;
   $("tmOpen").onclick = openTimer;
   if ($("toTomorrow")) $("toTomorrow").onclick = () => { show(shift(today, 1)); scrollTo(0, 0); };
   tmTick();
