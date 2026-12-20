@@ -60,7 +60,10 @@ function clean(a) {
       && 0 <= x.start && x.start < x.end && x.end <= 1440)
     .map(x => ({ id: newId(), title: x.title.slice(0, 100), start: x.start, end: x.end,
       color: /^#[0-9a-f]{6}$/i.test(x.color) ? x.color : PALETTE[0], done: x.done === true,
-      note: typeof x.note === "string" ? x.note.slice(0, 200) : "" })) : [];
+      note: typeof x.note === "string" ? x.note.slice(0, 200) : "",
+      // 実際の記録・XP（あるときだけ）
+      ...Object.fromEntries(["as", "doneAt", "pe", "xp"].filter(k => Number.isInteger(x[k]) && x[k] >= 0 && x[k] <= 1440).map(k => [k, x[k]])),
+      ...(x.ontime === true ? { ontime: true } : {}) })) : [];
 }
 $("bkCopy").addEventListener("click", () => {
   save();
@@ -82,7 +85,9 @@ $("bkLoad").addEventListener("click", () => {
   for (const w of Object.keys(d.tplDays || {})) if (/^[0-6]$/.test(w) && templates[d.tplDays[w]]) tplDays[w] = d.tplDays[w];
   if (d.game && Number.isInteger(d.game.xp) && d.game.xp > game.xp) { // XP が多いほうを残す
     const g = d.game, dates = a => Array.isArray(a) ? a.filter(k => /^\d{4}-\d{2}-\d{2}$/.test(k)) : [];
-    game = { ...game, mCount: Number(g.mCount) || 0, xp: g.xp, good: dates(g.good), perfect: dates(g.perfect), todoDone: Number(g.todoDone) || 0, timers: Number(g.timers) || 0, early: g.early === true, badges: {} };
+    game = { ...game, mCount: Number(g.mCount) || 0, xp: g.xp, good: dates(g.good), perfect: dates(g.perfect), todoDone: Number(g.todoDone) || 0, timers: Number(g.timers) || 0, early: g.early === true, badges: {},
+      maxCombo: Number(g.maxCombo) || 0,
+      rewards: Array.isArray(g.rewards) ? g.rewards.filter(r => r && typeof r.text === "string" && Number.isInteger(r.lv)).map(r => ({ lv: r.lv, text: r.text.slice(0, 30), got: typeof r.got === "string" ? r.got : false })) : [] };
     for (const [id] of BADGES) if (g.badges && /^\d{4}-\d{2}-\d{2}$/.test(g.badges[id])) game.badges[id] = g.badges[id];
     saveGame();
   }
@@ -100,6 +105,7 @@ $("bkLoad").addEventListener("click", () => {
   const ds = d.settings || {};
   if (Array.isArray(ds.cats) && ds.cats.length <= PALETTE.length && ds.cats.every(x => typeof x === "string")) ds.cats.forEach((x, i) => settings.cats[i] = x.slice(0, 10));
   if (Array.isArray(ds.goals) && ds.goals.length <= PALETTE.length && ds.goals.every(Number.isInteger)) ds.goals.forEach((x, i) => settings.goals[i] = Math.max(0, Math.min(100, x)));
+  if (Array.isArray(ds.cd)) settings.cd = ds.cd.filter(x => x && typeof x.name === "string" && /^\d{4}-\d\d-\d\d$/.test(x.date)).map(x => ({ name: x.name.slice(0, 20), date: x.date }));
   put(SET_KEY, settings); drawColors();
   pruneNotes(); put(TODO_KEY, todos); put(TDAY_KEY, tplDays);
   try { localStorage.setItem(KEY, JSON.stringify(days)); } catch {}
