@@ -120,10 +120,11 @@
     <datalist id="hist"></datalist>
     <div class="chips favs" id="favs" aria-label="よく使う予定"></div>
     <div class="times">
-      <input type="time" id="start" required aria-label="開始">
+      <input type="text" id="start" inputmode="none" autocomplete="off" required aria-label="開始" class="tm-in">
       <span>〜</span>
-      <input type="time" id="end" required aria-label="終了">
+      <input type="text" id="end" inputmode="none" autocomplete="off" required aria-label="終了" class="tm-in">
     </div>
+    <div id="tp" class="tp" hidden></div><!-- アプリ独自の時刻ピッカー（端末の時計ダイアログはボタンが見切れることがあるため） -->
     <input type="text" id="itemNote" placeholder="メモ（任意）例：教科書 p.30〜" autocomplete="off">
     <div class="chips" id="lens"></div>
     <div class="colors" id="colors"></div>

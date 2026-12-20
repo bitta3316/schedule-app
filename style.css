@@ -211,3 +211,12 @@ textarea { width: 100%; min-height: 80px; font-family: inherit; font-size: 16px;
   main { max-width: 1120px; columns: 2; column-gap: 12px; }
   main > section:not([hidden]) { break-inside: avoid; display: inline-block; width: 100%; }
 }
+.tm-in { text-align: center; font-variant-numeric: tabular-nums; }
+.tp { background: var(--bg); border-radius: 12px; padding: 8px; margin: 4px 0; }
+.tp[hidden] { display: none; }
+.tpg { display: grid; gap: 4px; margin: 4px 0 8px; }
+.tpg.h { grid-template-columns: repeat(8, 1fr); } .tpg.m { grid-template-columns: repeat(6, 1fr); }
+.tpg button { min-height: 36px; padding: 0; font-size: 15px; border-radius: 8px; }
+.tpg button[aria-pressed=true] { background: var(--pri); color: #fff; font-weight: 700; }
+.tpa { display: flex; gap: 6px; } .tpa button { flex: 1; min-height: 40px; }
+.tpa button[data-pkclose] { background: var(--pri); color: #fff; }

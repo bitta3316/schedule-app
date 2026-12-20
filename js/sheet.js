@@ -19,7 +19,43 @@ function pickColor(c) {
   $("catName").textContent = "カテゴリ：" + settings.cats[catOf({ color: c })];
   for (const b of $("colors").children) b.setAttribute("aria-pressed", b.dataset.c === c);
 }
+// ===== 時刻ピッカー =====
+// 「9:5」「0930」「930」「9」などを "09:30" の形に直す。読めなければ ""
+function normTime(v) {
+  const t = String(v).replace(/[０-９：]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)).trim();
+  let m = t.match(/^(\d{1,2})[:時](\d{1,2})分?$/) || t.match(/^(\d{1,2})(\d{2})$/) || t.match(/^(\d{1,2})時?$/);
+  if (!m) return "";
+  const h = Number(m[1]), mi = Number(m[2] || 0);
+  return h < 24 && mi < 60 ? pad(h) + ":" + pad(mi) : "";
+}
+let tpFor = null; // ピッカーで変えている入力欄の id
+function drawTp() {
+  const v = normTime($(tpFor).value) || "09:00", [h, m] = v.split(":").map(Number);
+  $("tp").innerHTML = `<div class="sub">${tpFor === "start" ? "開始" : "終了"}：時</div>
+    <div class="tpg h">${Array.from({ length: 24 }, (_, i) => `<button type="button" data-pkh="${i}" aria-pressed="${i === h}">${i}</button>`).join("")}</div>
+    <div class="sub">分</div>
+    <div class="tpg m">${Array.from({ length: 12 }, (_, i) => `<button type="button" data-pkm="${i * 5}" aria-pressed="${i * 5 === m}">${pad(i * 5)}</button>`).join("")}</div>
+    <div class="tpa"><button type="button" data-pkd="-1">−1分</button><button type="button" data-pkd="1">＋1分</button><button type="button" data-pkclose>決定</button></div>`;
+}
+for (const id of ["start", "end"]) {
+  $(id).addEventListener("focus", () => { tpFor = id; drawTp(); $("tp").hidden = false; });
+  $(id).addEventListener("change", () => { const v = normTime($(id).value); if (v) $(id).value = v; });
+}
+$("title").addEventListener("focus", () => { $("tp").hidden = true; });
+$("tp").addEventListener("click", e => {
+  const b = e.target.closest("button");
+  if (!b || !tpFor) return;
+  if (b.dataset.pkclose !== undefined) { $("tp").hidden = true; return; }
+  let [h, m] = (normTime($(tpFor).value) || "09:00").split(":").map(Number);
+  if (b.dataset.pkh) h = Number(b.dataset.pkh);
+  if (b.dataset.pkm) m = Number(b.dataset.pkm);
+  if (b.dataset.pkd) { const t = (h * 60 + m + Number(b.dataset.pkd) + 1440) % 1440; h = Math.floor(t / 60); m = t % 60; }
+  $(tpFor).value = pad(h) + ":" + pad(m);
+  drawTp();
+});
+
 function openSheet(it, start) {
+  $("tp").hidden = true;
   editId = it ? it.id : null;
   planTodo = null;
   colorTouched = false;
@@ -178,8 +214,11 @@ function splitOvernight(title, s, en) {
 $("form").addEventListener("submit", e => {
   e.preventDefault();
   const title = $("title").value.trim();
-  const s = toMin($("start").value);
-  let en = toMin($("end").value);
+  const sv = normTime($("start").value), ev = normTime($("end").value);
+  if (!sv || !ev) { $("msg").textContent = "時刻は「9:30」のように入れてください"; return; }
+  $("start").value = sv; $("end").value = ev;
+  const s = toMin(sv);
+  let en = toMin(ev);
   if (en === 0 && s > 0) en = 1440; // 終了 0:00 は「24:00」とみなす
   if (!title) { $("msg").textContent = "予定の名前を入れてください"; return; }
   if (en < s && !editId) return splitOvernight(title, s, en);
