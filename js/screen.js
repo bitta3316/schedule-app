@@ -29,7 +29,13 @@ function save() {
 // ===== 画面を描く =====
 function show(key) { cur = key; items = days[cur] || []; render(); }
 function render() { items.sort((a, b) => a.start - b.start); save(); refresh(); }
-function refresh() { checkMissions(); checkGoals(); drawGame(); drawReward(); drawCats(); drawAcc(); drawMood(); drawTree(); drawCal(); drawDot(); drawMissions(); drawHabits(); drawHead(); drawNow(); drawChart(); drawList(); drawWeek(); drawTodo(); drawNote(); }
+// ホーム画面のアイコンに、今日の残りの予定の数を出す（対応している端末だけ。iPhone は通知の許可が必要）
+function drawBadge() {
+  if (!navigator.setAppBadge) return;
+  const n = (days[today] || []).filter(x => !x.done).length;
+  (n ? navigator.setAppBadge(n) : navigator.clearAppBadge()).catch(() => {});
+}
+function refresh() { drawBadge(); checkMissions(); checkGoals(); drawGame(); drawReward(); drawCats(); drawAcc(); drawMood(); drawTree(); drawCal(); drawDot(); drawMissions(); drawHabits(); drawHead(); drawNow(); drawChart(); drawList(); drawWeek(); drawTodo(); drawNote(); }
 function dow(k) { const [y, m, d] = k.split("-").map(Number); return new Date(y, m - 1, d).getDay(); }
 
 function drawHead() {
@@ -298,10 +304,8 @@ $("favs").addEventListener("click", e => {
 // 次の日に移す：同じ時刻があいていればそこ、なければその後（それもなければ朝から）の空きへ
 $("moveBtn").addEventListener("click", () => {
   const it = items.find(x => x.id === editId), len = it.end - it.start, t = shift(cur, 1), tm = days[t] || [];
-  const free = s => [s, ...tm.map(x => x.end).filter(e => e > s)].sort((a, b) => a - b)
-    .find(v => v + len <= 1440 && !tm.some(x => v < x.end && x.start < v + len));
-  const s = free(it.start) ?? free(0);
-  if (s === undefined) { $("msg").textContent = "次の日にあいている時間がありません"; return; }
+  const s = freeSlot(it.start, len, tm) ?? freeSlot(0, len, tm);
+  if (s === null) { $("msg").textContent = "次の日にあいている時間がありません"; return; }
   snap();
   undo.other = { key: t, items: tm.map(x => ({ ...x })) };
   items = items.filter(x => x !== it);
@@ -343,8 +347,8 @@ $("cancel").addEventListener("click", () => $("dlg").close());
 $("dlg").addEventListener("click", e => { if (e.target === $("dlg")) $("dlg").close(); }); // 外側をタップで閉じる
 
 // s 以降で、長さ len が入るいちばん早い開始時刻（候補：s と、ほかの予定の終わり）。なければ null
-function freeSlot(s, len) {
-  const others = items.filter(x => x.id !== editId);
+// others：調べる日の予定（省略すると、今の日の「編集中以外」の予定）
+function freeSlot(s, len, others = items.filter(x => x.id !== editId)) {
   const cands = [s, ...others.map(x => x.end).filter(t => t > s)].sort((a, b) => a - b);
   return cands.find(t => t + len <= 1440 && !others.some(x => t < x.end && x.start < t + len)) ?? null;
 }
