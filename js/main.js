@@ -2,6 +2,10 @@
 // ※ ファイルは index.html に書いた順に読み込まれ、すべてのファイルで変数と関数を共有します。
 "use strict";
 
+// 前の版から使っている人のために、今ある日のデータを記録に入れておく
+// （main.js は最後に読み込まれるので、ほかのファイルの関数はすべて使える）
+for (const k of Object.keys(days)) archiveDay(k);
+
 // ===== 日付の切り替え =====
 $("prev").addEventListener("click", () => show(shift(cur, -1)));
 $("next").addEventListener("click", () => show(shift(cur, 1)));

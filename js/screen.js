@@ -6,8 +6,6 @@
 // 予定そのものは7日で消えるが、{ 日付: [完了数, 予定数, XP] } だけは1年分残す
 const ARC_KEY = "schedule-archive";
 let archive = get(ARC_KEY, {});
-// 前の版から使っている人のために、今ある日のデータを記録に入れておく
-setTimeout(() => { for (const k of Object.keys(days)) archiveDay(k); drawCal(); });
 function archiveDay(k) {
   if (k > today) return;
   const a = days[k] || [], xp = game.daily[k] || 0;
