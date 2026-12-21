@@ -76,6 +76,21 @@ function tmrText() {
   const t = (days[shift(today, 1)] || []).slice().sort((a, b) => a.start - b.start)[0];
   return t ? `<br>明日の最初：<b style="color:var(--ink)">${toHHMM(t.start)} ${esc(t.title)}</b>` : "";
 }
+// 予定の中のチェック項目のボタン（リストと「今の予定」の両方で使う）
+function subHtml(it) {
+  const l = subOf(it.note).list;
+  return l.length ? `<div class="subl">${l.map(x =>
+    `<button type="button" data-sub="${it.id}" data-si="${x.i}" aria-pressed="${x.d}">${x.d ? "☑" : "□"} ${esc(x.t)}</button>`).join("")}</div>` : "";
+}
+// チェック項目を押したとき：□ ⇔ ☑ を入れかえる
+function subTap(t) {
+  const it = items.find(x => x.id === Number(t.dataset.sub));
+  if (!it) return;
+  it.note = subToggle(it.note, Number(t.dataset.si));
+  save(); drawList(); drawNow(); navigator.vibrate?.(10);
+  const s = subOf(it.note).list;
+  if (s.every(x => x.d) && !it.done) toast(`「${it.title}」のチェック項目がすべて済みました`, false);
+}
 function drawNow() {
   const box = $("nowBox");
   box.hidden = cur !== today;
@@ -94,7 +109,7 @@ function drawNow() {
     html += `<div class="sub">今の予定</div><b>${esc(c.title)}</b>
       <div class="meter"><i style="width:${pct}%;background:${c.color}"></i></div>
       <div class="sub">${toHHMM(c.start)}〜${toHHMM(c.end)}・あと ${dur(c.end - n)}${c.as != null ? `・${toHHMM(c.as)}に開始` : ""}</div>`;
-    if (!c.done) html += `<div class="nowacts">${c.as == null ? `<button data-act="start" data-aid="${c.id}">▶ 始めた</button>` : ""}
+    if (!c.done) html += subHtml(c).replace('class="subl"', 'class="subl inbox"') + `<div class="nowacts">${c.as == null ? `<button data-act="start" data-aid="${c.id}">▶ 始めた</button>` : ""}
       <button data-act="done" data-aid="${c.id}" style="flex:1">✓ 終わった</button></div>
       <div class="chips" style="margin-top:6px">${[5, 15, 30].map(m => `<button data-ext="${m}" data-aid="${c.id}" aria-label="${m}分のばす">＋${m}分</button>`).join("")}
         <button id="tmOpen" style="margin-left:auto" aria-label="集中タイマー">⏱<span class="lbl"> タイマー</span> <span id="tmBadge" hidden></span></button></div>`;
@@ -103,6 +118,8 @@ function drawNow() {
   }
   html += nx ? `<div class="sub" style="margin-top:8px">次：<b style="font-size:15px;color:var(--ink)">${esc(nx.title)}</b> ${toHHMM(nx.start)}〜（あと ${dur(nx.start - n)}）</div>`
              : `<div class="sub" style="margin-top:8px">このあとの予定はありません${tmrText()}</div>`;
+  // 次の予定のチェック項目（持ち物など）が残っていれば、前もって見せる
+  if (nx && subOf(nx.note).list.some(x => !x.d)) html += `<div class="sub">次の予定の準備</div>` + subHtml(nx).replace('class="subl"', 'class="subl inbox"');
   if (!c && nx && nx.as == null) html += `<div class="nowacts"><button data-act="start" data-aid="${nx.id}">▶「${esc(nx.title)}」を今から始めた</button></div>`;
   if (!html.includes('id="tmOpen"')) html += `<div class="nowacts"><button id="tmOpen">⏱ 集中タイマー <span id="tmBadge" hidden></span></button></div>`;
   if (!c) { // 今は予定がない → よく使う名前で「今から始める」
@@ -218,8 +235,7 @@ function drawList() {
         <span class="tm">${toHHMM(it.start)}〜${toHHMM(it.end)}</span>
         <span class="ti">${esc(it.title)}${sb.memo ? `<span class="nt">${esc(sb.memo)}</span>` : ""}${actualText(it)}</span>
         <span class="d">${dur(it.end - it.start)}${sb.list.length ? `<br>☑${sb.list.filter(x => x.d).length}/${sb.list.length}` : ""}</span>
-      </button>${sb.list.length && !it.done ? `<div class="subl">${sb.list.map(x =>
-        `<button type="button" data-sub="${it.id}" data-si="${x.i}" aria-pressed="${x.d}">${x.d ? "☑" : "□"} ${esc(x.t)}</button>`).join("")}</div>` : ""}</li>`;
+      </button>${it.done ? "" : subHtml(it)}</li>`;
     last = it.end;
   }
   if (1440 - last >= 5) html += `<li class="gap"><button data-gap="${last}">空き ${dur(1440 - last)}　＋</button></li>`;
@@ -294,8 +310,9 @@ function extend(id, d) {
   toast(`「${it.title}」を${d}分のばしました` + (moves.length ? `（後ろの${moves.length}件もずらしました）` : ""));
 }
 $("nowBox").addEventListener("click", e => {
-  const t = e.target.closest("[data-start],[data-bulk],[data-new],[data-now],[data-act],[data-late],[data-ext]");
+  const t = e.target.closest("[data-start],[data-bulk],[data-new],[data-now],[data-act],[data-late],[data-ext],[data-sub]");
   if (!t) return;
+  if (t.dataset.sub) return subTap(t);
   if (t.dataset.ext) return extend(Number(t.dataset.aid), Number(t.dataset.ext));
   if (t.dataset.late) return document.querySelector(`[data-chk="${t.dataset.late}"]`).click(); // チェック忘れ → リストのチェックと同じ
   if (t.dataset.now !== undefined) return startNow(t.dataset.now);
@@ -313,13 +330,7 @@ $("list").addEventListener("click", e => {
   if (e.target.closest("[data-fold]")) { settings.fold = !settings.fold; put(SET_KEY, settings); drawList(); return; }
   const t = e.target.closest("[data-chk],[data-edit],[data-gap],[data-copy],[data-tpl],[data-sub]");
   if (!t) return;
-  if (t.dataset.sub) { // 小さなチェック項目：押すたびに □ ⇔ ☑
-    const it = items.find(x => x.id === Number(t.dataset.sub));
-    it.note = subToggle(it.note, Number(t.dataset.si));
-    save(); drawList(); navigator.vibrate?.(10);
-    const s = subOf(it.note).list;
-    if (s.length && s.every(x => x.d) && !it.done) toast(`「${it.title}」のチェック項目がすべて済みました`, false);
-  }
+  if (t.dataset.sub) subTap(t);
   else if (t.dataset.chk) onCheck(t);
   else if (t.dataset.edit) openSheet(items.find(it => it.id === Number(t.dataset.edit)));
   else if (t.dataset.gap) openSheet(null, Number(t.dataset.gap));
