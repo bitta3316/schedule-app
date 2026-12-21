@@ -1,5 +1,7 @@
 # 分刻み予定表
 
+[![test](https://github.com/bitta3316/schedule-app/actions/workflows/test.yml/badge.svg)](https://github.com/bitta3316/schedule-app/actions/workflows/test.yml)
+
 1日の予定を分単位で立てて、終わったらチェックしていくスマホ向けの予定表アプリです。
 完了するたびに XP がたまり、レベル・コンボ・育つ木・バッジなどで続けたくなる仕組みがあります。
 
