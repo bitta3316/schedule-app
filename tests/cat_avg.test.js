@@ -1,4 +1,4 @@
-// テスト：今週のカテゴリ別時間に「1日平均」を添える（2日目から・時間がないカテゴリには出さない）
+// テスト：今週のカテゴリ別時間に「1日平均（昨日まで）」を添える（今日は途中なので入れない・2日目から）
 // 実行方法：npm test（すべて）／ node tests/cat_avg.test.js（これだけ）
 const URL = 'file://' + require('path').resolve(__dirname, '..', 'index.html');
 const { chromium } = require('playwright');
@@ -8,7 +8,7 @@ const { chromium } = require('playwright');
     const p = await b.newPage(); p.on('pageerror',e=>errs.push(e.message));
     await p.clock.install({time:new Date(t)}); await p.goto(URL);
     await p.evaluate(()=>{ settings.ws=1; const sl=PALETTE[8];
-      for (let i=0;i<=wkOff(today);i++){ const k=shift(weekStart(),i); days[k]=[{id:i+1,title:'睡眠',start:0,end:420,color:sl,note:'',done:true}]; }
+      for (let i=0;i<=wkOff(today);i++){ const k=shift(weekStart(),i); days[k]=[{id:i+1,title:'睡眠',start:0,end:i===wkOff(today)?60:420,color:sl,note:'',done:true}]; }
       drawCats(); });
     console.log(t.slice(0,10), await p.$$eval('#catStats li',a=>a.map(x=>x.innerText.replace(/\s+/g,' ')).join(' | ')));
     await p.close();
