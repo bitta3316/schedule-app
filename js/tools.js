@@ -270,6 +270,18 @@ function checkAlerts() {
     }
   }
   lastAlert = n;
+  dueAlert(n);
+}
+// しめきりが今日（または過ぎた）やることを、1日1回、朝7時以降に知らせる
+function dueAlert(n) {
+  if (!settings.alerts || n < 420 || get("schedule-due-alert", "") === today) return;
+  const d = todos.filter(t => t.due && t.due <= today);
+  if (!d.length) return;
+  put("schedule-due-alert", today);
+  const text = `しめきり：${d.map(t => t.title + (t.due < today ? "（過ぎています）" : "")).join("、")}`;
+  toast(text, false);
+  if (window.Notification && Notification.permission === "granted")
+    navigator.serviceWorker?.ready.then(r => r.showNotification("今日しめきりのやること", { body: text, icon: "icon-192.png", tag: "due" })).catch(() => {});
 }
 function drawThemes() {
   const l = lvl(game.xp);
