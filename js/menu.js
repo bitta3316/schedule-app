@@ -105,7 +105,8 @@ $("bkLoad").addEventListener("click", () => {
   const ds = d.settings || {};
   if (Array.isArray(ds.cats) && ds.cats.length <= PALETTE.length && ds.cats.every(x => typeof x === "string")) ds.cats.forEach((x, i) => settings.cats[i] = x.slice(0, 10));
   if (Array.isArray(ds.goals) && ds.goals.length <= PALETTE.length && ds.goals.every(Number.isInteger)) ds.goals.forEach((x, i) => settings.goals[i] = Math.max(0, Math.min(100, x)));
-  if (Array.isArray(ds.cd)) settings.cd = ds.cd.filter(x => x && typeof x.name === "string" && /^\d{4}-\d\d-\d\d$/.test(x.date)).map(x => ({ name: x.name.slice(0, 20), date: x.date }));
+  if (Array.isArray(ds.cd)) settings.cd = ds.cd.filter(x => x && typeof x.name === "string" && /^\d{4}-\d\d-\d\d$/.test(x.date)).map(x => ({ name: x.name.slice(0, 20), date: x.date,
+    ...(Number.isInteger(x.hours) && x.hours > 0 && x.hours <= 500 && /^\d{4}-\d\d-\d\d$/.test(x.from) ? { hours: x.hours, from: x.from } : {}) }));
   if (Array.isArray(ds.reps)) settings.reps = ds.reps.filter(r => r && typeof r.title === "string" && [r.start, r.end, r.dow].every(Number.isInteger)
     && 0 <= r.start && r.start < r.end && r.end <= 1440 && 0 <= r.dow && r.dow <= 6)
     .map(r => ({ title: r.title.slice(0, 100), start: r.start, end: r.end, dow: r.dow, color: /^#[0-9a-f]{6}$/i.test(r.color) ? r.color : PALETTE[7] }));
@@ -120,24 +121,33 @@ $("bkLoad").addEventListener("click", () => {
   menuMsg(`読み込みました（${n}日分）`);
 });
 
-// ===== カウントダウン：settings.cd = [{ name, date }] =====
+// ===== カウントダウン：settings.cd = [{ name, date, hours?, from? }] =====
+// hours があれば、from（追加した日）から今日までに「勉強」（カテゴリ0）で完了した時間を数えて、残りと1日あたりを出す
+function cdStudy(x) {
+  if (!x.hours) return "";
+  let done = 0;
+  for (let k = x.from; k <= today; k = shift(k, 1)) done += ((archive[k] || [])[3] || [])[0] || 0;
+  const rest = x.hours * 60 - done, d = Math.max(1, daysTo(x.date));
+  return rest <= 0 ? `・${esc(settings.cats[0])}の目標達成！` : `・${esc(settings.cats[0])} あと${dur(rest)}（1日${dur(Math.ceil(rest / d / 5) * 5)}）`;
+}
 function daysTo(k) { const [a, b] = [k, today].map(x => new Date(x + "T00:00")); return Math.round((a - b) / 86400000); }
 function cdHtml() {
   const up = (settings.cd || []).filter(x => daysTo(x.date) >= 0).sort((a, b) => a.date < b.date ? -1 : 1).slice(0, 2);
   return up.map(x => { const d = daysTo(x.date);
-    return `<div class="cd">📅 ${esc(x.name)}${d ? `まで <b>あと${d}日</b>` : ` <b>今日です！</b>`}</div>`; }).join("");
+    return `<div class="cd">📅 ${esc(x.name)}${d ? `まで <b>あと${d}日</b>` : ` <b>今日です！</b>`}${cdStudy(x)}</div>`; }).join("");
 }
 function drawCd() {
   settings.cd = (settings.cd || []).filter(x => daysTo(x.date) >= 0); // 過ぎた日は消す
-  $("cdList").innerHTML = settings.cd.map((x, i) => `<li><span class="n">${esc(x.name)}（${dayLabel(x.date)}・あと${daysTo(x.date)}日）</span>
+  $("cdList").innerHTML = settings.cd.map((x, i) => `<li><span class="n">${esc(x.name)}（${dayLabel(x.date)}・あと${daysTo(x.date)}日${x.hours ? `・目標${x.hours}時間` : ""}）</span>
     <button class="x" data-cdel="${i}" aria-label="削除">×</button></li>`).join("");
 }
 $("cdAdd").addEventListener("click", () => {
   const name = $("cdName").value.trim(), date = $("cdDate").value;
   if (!name || !date) { toast("名前と日付を入れてください", false); return; }
   if (daysTo(date) < 0) { toast("今日より後の日にしてください", false); return; }
-  (settings.cd ||= []).push({ name, date });
-  put(SET_KEY, settings); $("cdName").value = ""; drawCd(); refresh();
+  const hours = Math.max(0, Math.min(500, Math.round(Number($("cdHours").value) || 0)));
+  (settings.cd ||= []).push({ name, date, ...(hours ? { hours, from: today } : {}) });
+  put(SET_KEY, settings); $("cdName").value = ""; $("cdHours").value = ""; drawCd(); refresh();
 });
 $("cdList").addEventListener("click", e => {
   const i = e.target.dataset.cdel;
