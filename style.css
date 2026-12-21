@@ -1,11 +1,11 @@
 /* 分刻み予定表：見た目 */
 /* ===== 色の設定（ライト／ダーク） ===== */
-:root { --bg:#f3f5f9; --card:#fff; --ink:#1b1f24; --sub:#566072; --line:#e6e9ef; --track:#eceff4; --pri:#2f6fec; --red:#e5484d; --xp:#a85600; --pri-ink: color-mix(in srgb, var(--pri) 80%, #000); }
+:root { --bg:#f3f5f9; --card:#fff; --ink:#1b1f24; --sub:#566072; --line:#e6e9ef; --track:#eceff4; --pri:#2f6fec; --red:#e5484d; --xp:#a85600; --red-ink:#c4282d; --pri-ink: color-mix(in srgb, var(--pri) 80%, #000); }
 /* 「端末に合わせる」のとき（data-mode なし）は端末の設定、data-mode="dark" ならいつもダーク */
 @media (prefers-color-scheme: dark) {
-  :root:not([data-mode="light"]) { --bg:#0f1216; --card:#1a1f26; --ink:#e8ebef; --sub:#9aa4b2; --line:#2a313b; --track:#252c35; --xp:#ffa94d; --pri-ink: color-mix(in srgb, var(--pri) 55%, #fff); color-scheme: dark; }
+  :root:not([data-mode="light"]) { --bg:#0f1216; --card:#1a1f26; --ink:#e8ebef; --sub:#9aa4b2; --line:#2a313b; --track:#252c35; --xp:#ffa94d; --red-ink:#ff8a8a; --pri-ink: color-mix(in srgb, var(--pri) 55%, #fff); color-scheme: dark; }
 }
-:root[data-mode="dark"] { --bg:#0f1216; --card:#1a1f26; --ink:#e8ebef; --sub:#9aa4b2; --line:#2a313b; --track:#252c35; --xp:#ffa94d; --pri-ink: color-mix(in srgb, var(--pri) 55%, #fff); color-scheme: dark; }
+:root[data-mode="dark"] { --bg:#0f1216; --card:#1a1f26; --ink:#e8ebef; --sub:#9aa4b2; --line:#2a313b; --track:#252c35; --xp:#ffa94d; --red-ink:#ff8a8a; --pri-ink: color-mix(in srgb, var(--pri) 55%, #fff); color-scheme: dark; }
 * { box-sizing: border-box; min-width: 0; }
 body { margin: 0; font: 16px/1.5 system-ui, -apple-system, "Hiragino Sans", sans-serif; background: var(--bg); color: var(--ink); }
 button, input { font: inherit; color: inherit; }
@@ -57,13 +57,13 @@ main[data-tab=grow] section:not([data-tab~=grow]) { display: none; }
 .big3 span { display: block; }
 h3[tabindex]:focus { outline: none; }
 .big3 .up { color: #2b9a66; font-size: 12px; }
-.big3 .down { color: var(--red); font-size: 12px; }
+.big3 .down { color: var(--red-ink); font-size: 12px; }
 .welcome { display: block !important; border: 0; text-align: left; padding: 8px 0; }
 .welcome b { font-size: 18px; }
 .welcome .acts { flex-wrap: wrap; margin-top: 10px; }
 .welcome .acts button { flex: 1 1 45%; }
 .prev li { display: flex; gap: 8px; border: 0; padding: 2px 0; font-size: 14px; }
-.prev .bad { color: var(--red); }
+.prev .bad { color: var(--red-ink); }
 .prev .tm { color: var(--sub); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .help { margin: 0; padding-left: 1.2em; font-size: 14px; }
 .help li { display: list-item; border: 0; padding: 2px 0; }
@@ -119,9 +119,9 @@ input[type=text], input[type=search], input[type=time], input[type=number], #cdD
 .colors button[aria-pressed=true] { outline: 2px solid var(--ink); outline-offset: 1px; font-weight: 700; }
 .acts { display: flex; gap: 8px; }
 .acts .save { flex: 1; background: var(--pri); color: #fff; font-weight: 700; }
-.acts .del { background: none; color: var(--red); }
+.acts .del { background: none; color: var(--red-ink); }
 .acts .del[hidden] { display: none; }
-#msg { color: var(--red); margin: 0; min-height: 1.5em; font-size: 14px; }
+#msg { color: var(--red-ink); margin: 0; min-height: 1.5em; font-size: 14px; }
 
 #shiftBox[hidden] { display: none; }
 dialog { max-height: 90vh; overflow: auto; }
@@ -136,11 +136,11 @@ textarea { width: 100%; min-height: 80px; font-family: inherit; font-size: 16px;
 .nowacts { display: flex; gap: 8px; margin-top: 10px; }
 .nowacts button { font-size: 14px; }
 #tmLeft { font-size: 64px; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; line-height: 1.1; }
-#tmLeft.end { color: var(--red); }
+#tmLeft.end { color: var(--red-ink); }
 #tmBadge { font-variant-numeric: tabular-nums; }
 #tmBadge[hidden] { display: none; }
 .tpl .n { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tpl .del { background: none; color: var(--red); }
+.tpl .del { background: none; color: var(--red-ink); }
 .week li { display: grid; grid-template-columns: 6.5em minmax(0,1fr) 3em 3.5em; gap: 8px; align-items: center; border: 0; padding: 2px 0; }
 .week .meter { margin: 0; }
 .week .wk { background: none; padding: 0; min-height: 36px; text-align: left; font-size: 14px; }
@@ -183,7 +183,7 @@ textarea { width: 100%; min-height: 80px; font-family: inherit; font-size: 16px;
 .mis .xp { color: var(--xp); font-weight: 700; white-space: nowrap; }
 .habit li { border-bottom: 1px solid var(--line); font-size: 16px; }
 .habit .x { background: none; color: var(--sub); min-width: 44px; padding: 0 6px; font-size: 14px; }
-.habit .x.sure { color: var(--red); font-weight: 700; }
+.habit .x.sure { color: var(--red-ink); font-weight: 700; }
 
 /* ===== お知らせ（削除の取り消し） ===== */
 #toast { max-width: calc(100% - 24px); position: fixed; left: 50%; bottom: calc(150px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: #222; color: #fff; border-radius: 12px; padding: 6px 6px 6px 16px; display: flex; gap: 12px; align-items: center; box-shadow: 0 4px 12px rgba(0,0,0,.3); }
@@ -277,4 +277,4 @@ textarea { width: 100%; min-height: 80px; font-family: inherit; font-size: 16px;
 
 /* やることのしめきり */
 .due { display: block; font-size: 12px; color: var(--sub); }
-.due.soon { color: var(--red); font-weight: 700; }
+.due.soon { color: var(--red-ink); font-weight: 700; }
