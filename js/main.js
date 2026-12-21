@@ -33,9 +33,11 @@ addEventListener("keydown", e => {
 setInterval(() => {
   const t = dateKey(new Date());
   if (t !== today) { const wasToday = cur === today; today = t; days = load(); pruneNotes(); if (wasToday) cur = today; show(cur); }
-  else refresh();
+  else if (!document.hidden) refresh(); // 見えていないときは描き直さない（電池の節約）
   checkAlerts();
 }, 15000);
+// アプリに戻ってきたら、すぐ最新の状態に描き直す
+document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
 
 // ログインボーナス：その日はじめて開いたら +5 XP
 // （最初に画面を描く前に足しておく。あとから描き直すと、そのときのタップが効かなくなるため）
