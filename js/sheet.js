@@ -7,7 +7,12 @@ function pastTitles() {
   const h = {};
   const subs = x => subOf(x.note).list.map(y => "□" + y.t).join(" ");
   for (const n of Object.keys(templates)) for (const x of templates[n]) h[x.title] = { color: x.color, len: x.end - x.start, sub: subs(x) };
-  for (const k of Object.keys(days).sort()) for (const x of days[k]) h[x.title] = { color: x.color, len: x.end - x.start, n: (h[x.title]?.n || 0) + 1, sub: subs(x) || h[x.title]?.sub || "" };
+  for (const k of Object.keys(days).sort()) for (const x of days[k]) {
+    // 実際にかかった時間（始めた時刻か予定の開始 〜 チェックした時刻）。おかしな値は使わない
+    const act = x.done && x.doneAt != null ? x.doneAt - (x.as ?? x.start) : null;
+    const acts = [...(h[x.title]?.acts || []), ...(act > 0 && act < 1440 ? [act] : [])].slice(-5); // 新しい5回分
+    h[x.title] = { color: x.color, len: x.end - x.start, n: (h[x.title]?.n || 0) + 1, sub: subs(x) || h[x.title]?.sub || "", acts };
+  }
   return h;
 }
 let autoNote = ""; // 名前から自動で入れたメモ（名前を変えたら入れ直してよい）
@@ -89,6 +94,7 @@ function openSheet(it, start) {
   $("start").value = toInput(s);
   $("end").value = toInput(e);
   pickColor(it ? it.color : PALETTE[7]); // 名前が決まるまでは「その他」
+  drawActHint(H[$("title").value]);
   $("dlg").showModal();
   if (!it) $("title").focus();
 }
@@ -283,3 +289,22 @@ $("boxBtn").addEventListener("click", () => {
   n.value = n.value.slice(0, p) + add + n.value.slice(p);
   n.focus(); n.setSelectionRange(p + add.length, p + add.length);
 });
+
+// 前回までに実際にかかった時間（平均）を見せて、その長さにもできるようにする（見積もりの練習）
+function drawActHint(h) {
+  const a = h?.acts || [];
+  if (!a.length) { $("actHint").innerHTML = ""; return; }
+  const avg = Math.round(a.reduce((x, y) => x + y, 0) / a.length / 5) * 5 || 5;
+  const s = toMin($("start").value), e = toMin($("end").value); // 空欄なら NaN
+  const now = e > s ? e - s : null;
+  $("actHint").innerHTML = `実際にかかった時間：平均 ${dur(avg)}（最近${a.length}回）` +
+    (now !== avg && s >= 0 ? ` <button type="button" class="mini" data-avg="${avg}">${dur(avg)}にする</button>` : "");
+}
+$("actHint").addEventListener("click", e => {
+  const b = e.target.closest("[data-avg]");
+  if (!b) return;
+  $("end").value = toInput(Math.min(toMin($("start").value) + Number(b.dataset.avg), 1440));
+  b.remove();
+});
+// 名前が変わったら（上の「前回の色と長さを入れる」のあとで）ヒントを出し直す
+$("title").addEventListener("input", () => drawActHint(H[$("title").value.trim()]));
