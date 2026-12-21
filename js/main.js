@@ -47,6 +47,8 @@ if (game.login !== today) {
   setTimeout(() => toast("ログインボーナス +5 XP", false), 800);
 }
 show(today);
+// 保存したデータを、容量が足りないときもブラウザが勝手に消さないように頼む（だめでも何も起きない）
+navigator.storage?.persist?.().catch(() => {});
 // バックアップを2週間していなければ、週に1回まで知らせる
 if (Object.keys(archive).length >= 3 && (settings.lastBackup || "") < shift(today, -14) && get("schedule-bkremind", "") < shift(today, -6)) {
   put("schedule-bkremind", today);
