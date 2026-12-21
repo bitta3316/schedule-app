@@ -2,13 +2,15 @@
 // ※ ファイルは index.html に書いた順に読み込まれ、すべてのファイルで変数と関数を共有します。
 "use strict";
 
-// 過去に使った予定名 → 最後に使ったときの色と長さ
+// 過去に使った予定名 → 最後に使ったときの色と長さ・チェック項目（「□教科書 □ノート」の形。メモの部分は入れない）
 function pastTitles() {
   const h = {};
-  for (const n of Object.keys(templates)) for (const x of templates[n]) h[x.title] = { color: x.color, len: x.end - x.start };
-  for (const k of Object.keys(days).sort()) for (const x of days[k]) h[x.title] = { color: x.color, len: x.end - x.start, n: (h[x.title]?.n || 0) + 1 };
+  const subs = x => subOf(x.note).list.map(y => "□" + y.t).join(" ");
+  for (const n of Object.keys(templates)) for (const x of templates[n]) h[x.title] = { color: x.color, len: x.end - x.start, sub: subs(x) };
+  for (const k of Object.keys(days).sort()) for (const x of days[k]) h[x.title] = { color: x.color, len: x.end - x.start, n: (h[x.title]?.n || 0) + 1, sub: subs(x) || h[x.title]?.sub || "" };
   return h;
 }
+let autoNote = ""; // 名前から自動で入れたメモ（名前を変えたら入れ直してよい）
 let H = {};
 let colorTouched = false; // 自分で色を選んだら、名前からの推測で上書きしない
 let planTodo = null; // 「時間を決める」で開いたやることの id
@@ -83,7 +85,7 @@ function openSheet(it, start) {
     e = Math.min(s + 30, nx ? nx.start : 1440); // 次の予定とぶつからない長さにする
   }
   $("title").value = it ? it.title : "";
-  $("itemNote").value = it && it.note || "";
+  $("itemNote").value = it && it.note || ""; autoNote = "";
   $("start").value = toInput(s);
   $("end").value = toInput(e);
   pickColor(it ? it.color : PALETTE[7]); // 名前が決まるまでは「その他」
@@ -109,6 +111,9 @@ $("shifts").innerHTML = [-10, -5, 5, 10, 15, 30].map(m => `<button type="button"
 $("title").addEventListener("input", () => {
   const t = $("title").value.trim(), h = H[t];
   if (editId) return;
+  // メモが空か、前に自動で入れたままなら、前回のチェック項目（持ち物など）を入れる
+  const nt = $("itemNote");
+  if (nt.value === autoNote) { nt.value = autoNote = h?.sub || ""; }
   if (!h) { if (colorTouched) return; const g = guessCat(t); pickColor(PALETTE[g >= 0 ? g : 7]); return; }
   if (!$("start").value) return;
   pickColor(h.color);
