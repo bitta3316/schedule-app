@@ -1,6 +1,6 @@
 /* 分刻み予定表：見た目 */
 /* ===== 色の設定（ライト／ダーク） ===== */
-:root { --bg:#f3f5f9; --card:#fff; --ink:#1b1f24; --sub:#566072; --line:#e6e9ef; --track:#eceff4; --pri:#2f6fec; --red:#e5484d; --xp:#a85600; --pri-ink: var(--pri); }
+:root { --bg:#f3f5f9; --card:#fff; --ink:#1b1f24; --sub:#566072; --line:#e6e9ef; --track:#eceff4; --pri:#2f6fec; --red:#e5484d; --xp:#a85600; --pri-ink: color-mix(in srgb, var(--pri) 80%, #000); }
 @media (prefers-color-scheme: dark) {
   :root { --bg:#0f1216; --card:#1a1f26; --ink:#e8ebef; --sub:#9aa4b2; --line:#2a313b; --track:#252c35; --xp:#ffa94d; --pri-ink: color-mix(in srgb, var(--pri) 55%, #fff); }
 }
