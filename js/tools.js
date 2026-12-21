@@ -14,7 +14,21 @@ function tmPresets() {
   if (c) list.unshift([c.end - n, `「${c.title}」の終わりまで`]);
   $("tmPre").innerHTML = list.map(([m, l]) => `<button type="button" data-tm="${m}" aria-pressed="${m * 60000 === tmLen}">${esc(l)}</button>`).join("");
 }
+// タイマー中は画面を消さない（Wake Lock。対応していないブラウザでは何もしない）
+// 画面を切りかえると自動で解除されるので、tmTick のたびに「必要なら取り直す」
+let wake = null, wakeAsk = false;
+function tmWake() {
+  const need = !!tmEnd && !document.hidden;
+  if (need && !wake && !wakeAsk && navigator.wakeLock) {
+    wakeAsk = true;
+    navigator.wakeLock.request("screen").then(l => {
+      wake = l; l.addEventListener("release", () => { wake = null; });
+      if (!tmEnd) l.release(); // 取れる前にタイマーが止まっていたら、すぐ返す
+    }).catch(() => {}).finally(() => { wakeAsk = false; });
+  } else if (!tmEnd && wake) wake.release();
+}
 function tmTick() {
+  tmWake();
   const left = tmEnd ? tmEnd - Date.now() : tmRest ?? tmLen;
   $("tmLeft").textContent = fmt(Math.max(left, 0));
   $("tmLeft").classList.toggle("end", left <= 0);
