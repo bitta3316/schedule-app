@@ -268,3 +268,9 @@ textarea { width: 100%; min-height: 80px; font-family: inherit; font-size: 16px;
 .find button { width: 100%; text-align: left; display: grid; padding: 6px 10px; margin-bottom: 4px; background: var(--bg); }
 .find .sub { font-size: 12px; }
 #find { width: 100%; }
+
+/* 習慣：この7日間の ● ○ */
+.h7 { display: flex; gap: 4px; margin-top: 2px; }
+.h7 i { width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid var(--sub); }
+.h7 i.on { background: #2b9a66; border-color: #2b9a66; }
+.h7 i:last-child { outline: 1.5px solid var(--pri); outline-offset: 1px; }

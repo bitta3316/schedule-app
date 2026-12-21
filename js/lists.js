@@ -14,10 +14,16 @@ function drawHabits() {
   $("habitList").innerHTML = habits.map(h => {
     const st = hStreak(h);
     return `<li><label class="chk"><input type="checkbox" data-h="${h.id}" ${h.log.includes(today) ? "checked" : ""} aria-label="今日やった"></label>
-      <span class="n">${esc(h.title)}</span><span class="r">${st ? st + "日連続" : ""}</span>
+      <span class="n">${esc(h.title)}${h7(h)}</span><span class="r">${st ? st + "日連続" : ""}</span>
       <button class="x ${sureDel === h.id ? "sure" : ""}" data-hdel="${h.id}">${sureDel === h.id ? "削除する" : "×"}</button></li>`;
   }).join("") || `<li class="sub" style="border:0;display:block">毎日続けたいことを追加しましょう（今日の分をチェックします）。例をタップで追加：
     <div class="chips" style="margin-top:6px">${HABIT_EX.map(t => `<button data-hex="${t}">＋ ${t}</button>`).join("")}</div></li>`;
+}
+// この7日間（6日前〜今日）にやった日を ● 、やっていない日を ○ で並べる
+function h7(h) {
+  let dots = "", cnt = 0;
+  for (let i = 6; i >= 0; i--) { const k = shift(today, -i), on = h.log.includes(k); cnt += on; dots += `<i class="${on ? "on" : ""}" title="${dayLabel(k)}"></i>`; }
+  return `<span class="h7" role="img" aria-label="この7日間で${cnt}日">${dots}</span>`;
 }
 const HABIT_EX = ["水を飲む", "ストレッチ", "読書10分", "日記", "12時までに寝る"];
 $("habitForm").addEventListener("submit", e => {
