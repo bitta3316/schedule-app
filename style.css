@@ -258,3 +258,4 @@ textarea { width: 100%; min-height: 80px; font-family: inherit; font-size: 16px;
 .subl button[aria-pressed="true"] { color: var(--sub); text-decoration: line-through; }
 .mini { font-size: 13px; padding: 4px 10px; min-height: 32px; border-radius: 16px; background: var(--track); color: var(--ink); }
 .subl.inbox { padding: 4px 0 4px; }
+#toastText { white-space: pre-line; }

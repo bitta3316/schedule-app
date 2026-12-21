@@ -259,7 +259,9 @@ function checkAlerts() {
   if (settings.alerts) for (const it of days[today] || []) {
     const at = it.start - settings.pre; // 知らせる時刻
     if (!it.done && at > lastAlert && at <= n) {
-      const text = (settings.pre ? `あと${settings.pre}分で「${it.title}」` : `「${it.title}」の時間です`) + `（${toHHMM(it.start)}〜${toHHMM(it.end)}）`;
+      const left = subOf(it.note).list.filter(x => !x.d).map(x => x.t);
+      const text = (settings.pre ? `あと${settings.pre}分で「${it.title}」` : `「${it.title}」の時間です`) + `（${toHHMM(it.start)}〜${toHHMM(it.end)}）`
+        + (left.length ? `\n準備：${left.join("、")}` : ""); // まだのチェック項目（持ち物など）も添える
       toast(text, false);
       if (settings.sound) beep();
       navigator.vibrate?.(200);
