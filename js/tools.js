@@ -281,8 +281,17 @@ $("themes").addEventListener("click", e => {
   if (!c || e.target.disabled) return;
   settings.theme = c; put(SET_KEY, settings); applyTheme(); drawThemes();
 });
+const MODES = [["", "端末に合わせる"], ["light", "ライト"], ["dark", "ダーク"]];
+function drawModes() {
+  $("modes").innerHTML = MODES.map(([v, n]) => `<button type="button" data-mode="${v}" aria-pressed="${(settings.mode || "") === v}">${n}</button>`).join("");
+}
+$("modes").addEventListener("click", e => {
+  const b = e.target.closest("[data-mode]");
+  if (!b) return;
+  settings.mode = b.dataset.mode || undefined; put(SET_KEY, settings); applyTheme(); drawModes();
+});
 function drawSettings() {
-  drawThemes();
+  drawThemes(); drawModes();
   $("setAlert").textContent = settings.alerts ? "オン" : "オフ";
   $("setAlert").setAttribute("aria-pressed", settings.alerts);
   $("setSound").textContent = settings.sound ? "オン" : "オフ";

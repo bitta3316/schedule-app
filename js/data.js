@@ -238,6 +238,9 @@ function applyTheme() {
   const t = THEMES.find(x => x[2] === settings.theme) || THEMES[0];
   document.documentElement.style.setProperty("--pri", t[2]);
   document.querySelector('meta[name="theme-color"]').content = t[2];
+  // 画面の明るさ：settings.mode が "light" / "dark"、なければ端末に合わせる
+  if (settings.mode) document.documentElement.dataset.mode = settings.mode;
+  else delete document.documentElement.dataset.mode;
 }
 applyTheme();
 let templates = {};
