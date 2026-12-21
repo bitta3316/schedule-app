@@ -53,6 +53,7 @@ function diffBars(by) {
 }
 function drawCats() {
   const m = weekMinutes(), max = Math.max(60, ...m);
+  const nd = wkOff(today) + 1; // 今週、今日までに何日たったか（1日平均を出すため）
   $("weekRange").textContent = dayLabel(weekStart()) + "〜";
   $("catStats").innerHTML = settings.cats.map((n, i) => {
     const g = settings.goals[i] * 60;
@@ -60,7 +61,7 @@ function drawCats() {
     const pct = g ? Math.min(m[i] / g, 1) * 100 : m[i] / max * 100;
     return `<li class="${g && m[i] >= g ? "ok" : ""}"><span class="ti" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(n)}</span>
       <div class="meter"><i style="width:${pct}%;background:${PALETTE[i]}"></i></div>
-      <span class="r">${dur(m[i])}${g ? " / " + settings.goals[i] + "時間" : ""}</span></li>`;
+      <span class="r">${dur(m[i])}${g ? " / " + settings.goals[i] + "時間" : ""}${nd >= 2 && m[i] ? `<br><small>1日平均 ${dur(Math.round(m[i] / nd))}</small>` : ""}</span></li>`;
   }).join("") || `<li class="sub" style="display:block">今週はまだ完了した予定がありません</li>`;
 }
 function checkGoals() {
