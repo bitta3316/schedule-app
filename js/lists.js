@@ -116,7 +116,7 @@ $("todoForm").addEventListener("submit", e => {
   todos.push(due ? { id: newId(), title, due } : { id: newId(), title });
   sortTodos(); put(TODO_KEY, todos);
   $("todoIn").value = "";
-  drawTodo();
+  drawTodo(); drawNow(); // しめきりが近ければ「今の予定」の欄にも出す
 });
 $("todoList").addEventListener("click", e => {
   const { plan, tdone } = e.target.dataset;
@@ -125,17 +125,20 @@ $("todoList").addEventListener("click", e => {
     todos = todos.filter(x => x !== t); put(TODO_KEY, todos); drawTodo();
     toast(`「${t.title}」を完了にしました`, false);
     game.todoDone++; stat().todos = (stat().todos || 0) + 1; gain(5, e.target); refresh();
-  } else if (plan) {
-    const t = todos.find(x => x.id === Number(plan));
-    const base = cur === today ? Math.ceil(nowMin() / 5) * 5 : 540;
-    const len = H[t.title] ? H[t.title].len : 30;
-    const s = firstGap(base, len) ?? firstGap(0, 5) ?? 0;
-    openSheet(null, s);
-    planTodo = t.id;
-    $("title").value = t.title;
-    $("title").dispatchEvent(new Event("input")); // 名前の候補から色と長さを入れる
-  }
+  } else if (plan) planTodoAt(Number(plan));
 });
+// やることの「時間を決める」：今からの空き時間で入力シートを開く
+function planTodoAt(id) {
+  const t = todos.find(x => x.id === id);
+  if (!t) return;
+  const base = cur === today ? Math.ceil(nowMin() / 5) * 5 : 540;
+  const len = H[t.title] ? H[t.title].len : 30;
+  const s = firstGap(base, len) ?? firstGap(0, 5) ?? 0;
+  openSheet(null, s);
+  planTodo = t.id;
+  $("title").value = t.title;
+  $("title").dispatchEvent(new Event("input")); // 名前の候補から色と長さを入れる
+}
 
 // ===== この日のメモ =====
 function drawNote() {

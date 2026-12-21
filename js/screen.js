@@ -133,6 +133,10 @@ function drawNow() {
   const late = cur === today ? items.filter(x => !x.done && x.end <= nowMin()) : [];
   if (late.length) html += `<div class="sub" style="margin-top:10px">チェック忘れはありませんか？（タップで完了）</div>
     <div class="chips" id="lateChips">${late.map(x => `<button data-late="${x.id}">✓ ${esc(x.title)}</button>`).join("")}</div>`;
+  // しめきりが明日までのやること（過ぎたものも）→ タップで時間を決める
+  const near = todos.filter(t => t.due && t.due <= shift(today, 1));
+  if (near.length) html += `<div class="sub" style="margin-top:10px">しめきりが近いやること（タップで時間を決める）</div>
+    <div class="chips">${near.map(t => `<button data-td="${t.id}">${esc(t.title)}${dueText(t.due)}</button>`).join("")}</div>`;
   // 今日の予定が全部終わったら、1日のまとめを出す
   if (items.length && !c && !nx) {
     const done = items.filter(x => x.done).length, got = (game.missions[today] || []).length;
@@ -310,10 +314,11 @@ function extend(id, d) {
   toast(`「${it.title}」を${d}分のばしました` + (moves.length ? `（後ろの${moves.length}件もずらしました）` : ""));
 }
 $("nowBox").addEventListener("click", e => {
-  const t = e.target.closest("[data-start],[data-bulk],[data-new],[data-now],[data-act],[data-late],[data-ext],[data-sub]");
+  const t = e.target.closest("[data-start],[data-bulk],[data-new],[data-now],[data-act],[data-late],[data-ext],[data-sub],[data-td]");
   if (!t) return;
   if (t.dataset.sub) return subTap(t);
   if (t.dataset.ext) return extend(Number(t.dataset.aid), Number(t.dataset.ext));
+  if (t.dataset.td) return planTodoAt(Number(t.dataset.td));
   if (t.dataset.late) return document.querySelector(`[data-chk="${t.dataset.late}"]`).click(); // チェック忘れ → リストのチェックと同じ
   if (t.dataset.now !== undefined) return startNow(t.dataset.now);
   if (t.dataset.act) {
