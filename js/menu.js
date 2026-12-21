@@ -81,7 +81,7 @@ $("bkLoad").addEventListener("click", () => {
   for (const k of Object.keys(d.days)) if (/^\d{4}-\d{2}-\d{2}$/.test(k)) { const a = clean(d.days[k]); if (a.length) { days[k] = a; n++; } }
   for (const t of Object.keys(d.templates || {})) { const a = clean(d.templates[t]); if (a.length) templates[t] = a.map(({ title, start, end, color, note }) => ({ title, start, end, color, note })); }
   for (const k of Object.keys(d.notes || {})) if (/^\d{4}-\d{2}-\d{2}$/.test(k) && typeof d.notes[k] === "string") notes[k] = d.notes[k].slice(0, 5000);
-  if (Array.isArray(d.todos)) for (const t of d.todos) if (t && typeof t.title === "string" && !todos.some(x => x.title === t.title)) todos.push({ id: newId(), title: t.title.slice(0, 100) });
+  if (Array.isArray(d.todos)) for (const t of d.todos) if (t && typeof t.title === "string" && !todos.some(x => x.title === t.title)) todos.push({ id: newId(), title: t.title.slice(0, 100), ...(/^\d{4}-\d{2}-\d{2}$/.test(t.due) ? { due: t.due } : {}) });
   for (const w of Object.keys(d.tplDays || {})) if (/^[0-6]$/.test(w) && templates[d.tplDays[w]]) tplDays[w] = d.tplDays[w];
   if (d.game && Number.isInteger(d.game.xp) && d.game.xp > game.xp) { // XP が多いほうを残す
     const g = d.game, dates = a => Array.isArray(a) ? a.filter(k => /^\d{4}-\d{2}-\d{2}$/.test(k)) : [];

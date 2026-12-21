@@ -61,9 +61,29 @@ function firstGap(s, len) {
   }
   return s + len <= 1440 ? s : null;
 }
+// 終わりに「12/25」「12/25まで」と書いたら、しめきりとして読み取る
+// 年は書かないので、今日より30日以上前になる日付は来年とみなす（12月に「1/10まで」と書いたとき）
+function parseDue(text) {
+  const m = text.match(/\s*(\d{1,2})\/(\d{1,2})\s*(まで)?$/);
+  if (!m) return { title: text };
+  const mo = Number(m[1]), d = Number(m[2]), y = Number(today.slice(0, 4));
+  if (mo < 1 || mo > 12 || d < 1 || d > 31) return { title: text };
+  let due = `${y}-${pad(mo)}-${pad(d)}`;
+  if (due < shift(today, -30)) due = `${y + 1}-${pad(mo)}-${pad(d)}`;
+  const title = text.slice(0, m.index).trim();
+  return title ? { title, due } : { title: text };
+}
+// しめきりまでの日数の表示（過ぎた・今日・明日は赤）
+function dueText(due) {
+  const n = Math.round((new Date(due) - new Date(today)) / 86400000);
+  const t = n < 0 ? `${-n}日過ぎ` : n === 0 ? "今日まで" : n === 1 ? "明日まで" : `あと${n}日`;
+  return `<span class="due ${n <= 1 ? "soon" : ""}">${Number(due.slice(5, 7))}/${Number(due.slice(8))} ${t}</span>`;
+}
+// しめきりの近い順（しめきりなしは後ろ、その中は入れた順）
+const sortTodos = () => todos.sort((a, b) => (a.due || "9999").localeCompare(b.due || "9999"));
 function drawTodo() {
   $("todoCount").textContent = todos.length ? todos.length + "件" : "";
-  $("todoList").innerHTML = todos.map(t => `<li><span class="n">${esc(t.title)}</span>
+  $("todoList").innerHTML = todos.map(t => `<li><span class="n">${esc(t.title)}${t.due ? dueText(t.due) : ""}</span>
     <button data-plan="${t.id}">時間を決める</button>
     <button data-tdone="${t.id}" aria-label="完了">✓</button></li>`).join("")
     + (todos.length ? `<li style="border:0"><button id="todoAuto" style="width:100%">今日の空き時間に全部入れる（1件30分）</button></li>` : "");
@@ -92,8 +112,9 @@ $("todoForm").addEventListener("submit", e => {
   e.preventDefault();
   const t = $("todoIn").value.trim();
   if (!t) return;
-  todos.push({ id: newId(), title: t });
-  put(TODO_KEY, todos);
+  const { title, due } = parseDue(t.slice(0, 100));
+  todos.push(due ? { id: newId(), title, due } : { id: newId(), title });
+  sortTodos(); put(TODO_KEY, todos);
   $("todoIn").value = "";
   drawTodo();
 });
