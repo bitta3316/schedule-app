@@ -7,7 +7,7 @@ function menuMsg(t) { $("menuMsg").textContent = t; }
 function tplFor(k) { const n = tplDays[dow(k)]; return n && templates[n] ? n : null; }
 function applyTpl(n) {
   snap();
-  items = templates[n].map(x => ({ ...x, id: newId(), done: false }));
+  items = templates[n].map(x => ({ ...x, note: unchk(x.note), id: newId(), done: false }));
   render();
   toast(`「${n}」を入れました`);
 }

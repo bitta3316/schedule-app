@@ -261,3 +261,21 @@ function load() {
   for (const k of Object.keys(data)) if (k < limit) delete data[k];
   return data;
 }
+
+// ===== 予定の中の小さなチェックリスト =====
+// メモに「□教科書 □ノート」のように書くと、□ のあとが1つずつチェック項目になる（済みは ☑）
+// メモの文字のまま保存するので、コピー・テンプレート・バックアップでもそのまま引き継がれる
+function subOf(note) {
+  const parts = (note || "").split(/([□☑])/);
+  const memo = parts[0].trim(), list = [];
+  for (let i = 1; i < parts.length; i += 2) { const t = parts[i + 1].trim(); if (t) list.push({ t, d: parts[i] === "☑", i }); }
+  return { memo, list };
+}
+// i 番目（split した位置）の □ と ☑ を入れかえる
+function subToggle(note, i) {
+  const parts = note.split(/([□☑])/);
+  parts[i] = parts[i] === "☑" ? "□" : "☑";
+  return parts.join("");
+}
+// コピーしたときは全部「まだ」に戻す
+const unchk = note => (note || "").replace(/☑/g, "□");

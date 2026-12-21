@@ -128,7 +128,8 @@
       <input type="text" id="end" inputmode="none" autocomplete="off" required aria-label="終了" class="tm-in">
     </div>
     <div id="tp" class="tp" hidden></div><!-- アプリ独自の時刻ピッカー（端末の時計ダイアログはボタンが見切れることがあるため） -->
-    <input type="text" id="itemNote" placeholder="メモ（任意）例：教科書 p.30〜" autocomplete="off">
+    <input type="text" id="itemNote" placeholder="メモ（任意）例：p.30〜 □教科書 □ノート" autocomplete="off">
+    <div class="sub">「□」のあとに書いた言葉は、リストでチェックできる項目になります <button type="button" id="boxBtn" class="mini">□ を入れる</button></div>
     <div class="chips" id="lens"></div>
     <div class="colors" id="colors"></div>
     <div class="sub" id="catName"></div>
@@ -154,6 +155,7 @@
       <li>「空き ○分 ＋」をタップすると、その空き時間に予定を入れられる</li>
       <li>予定タブで画面を左右になぞると、前の日・次の日に移動。リストの予定を右へなぞると完了、左へなぞると次の日に移す</li>
       <li>パソコンのキー：← → 日付を移動、T 今日、N 予定を追加、F 集中タイマー、1・2・3 タブ切り替え</li>
+      <li>予定のメモに「□教科書 □ノート」のように書くと、リストで1つずつチェックできる</li>
       <li>集中タイマーが動いている間は、スマホの画面が自動で消えません</li>
       <li>予定を完了すると XP がたまり、レベル・木・テーマ色が育つ</li>
       <li>予定は7日分、達成の記録は1年分残る。機種変更の前はバックアップを</li>

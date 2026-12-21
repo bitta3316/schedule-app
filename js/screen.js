@@ -210,15 +210,16 @@ function drawList() {
   for (const it of items) {
     if (fold && it.done) { folded++; last = Math.max(last, it.end); continue; } // 完了した予定はたたむ
     if (it.start - last >= 5) html += `<li class="gap"><button data-gap="${last}">空き ${dur(it.start - last)}　＋</button></li>`;
-    const isNow = cur === today && it.start <= n && n < it.end;
+    const isNow = cur === today && it.start <= n && n < it.end, sb = subOf(it.note);
     html += `<li data-li="${it.id}" class="${it.done ? "done" : ""} ${isNow ? "now" : ""}">
       <label class="chk"><input type="checkbox" data-chk="${it.id}" ${it.done ? "checked" : ""} aria-label="完了"></label>
       <button class="item" data-edit="${it.id}">
         <span class="bar" style="background:${it.color}"></span>
         <span class="tm">${toHHMM(it.start)}〜${toHHMM(it.end)}</span>
-        <span class="ti">${esc(it.title)}${it.note ? `<span class="nt">${esc(it.note)}</span>` : ""}${actualText(it)}</span>
-        <span class="d">${dur(it.end - it.start)}</span>
-      </button></li>`;
+        <span class="ti">${esc(it.title)}${sb.memo ? `<span class="nt">${esc(sb.memo)}</span>` : ""}${actualText(it)}</span>
+        <span class="d">${dur(it.end - it.start)}${sb.list.length ? `<br>☑${sb.list.filter(x => x.d).length}/${sb.list.length}` : ""}</span>
+      </button>${sb.list.length && !it.done ? `<div class="subl">${sb.list.map(x =>
+        `<button type="button" data-sub="${it.id}" data-si="${x.i}" aria-pressed="${x.d}">${x.d ? "☑" : "□"} ${esc(x.t)}</button>`).join("")}</div>` : ""}</li>`;
     last = it.end;
   }
   if (1440 - last >= 5) html += `<li class="gap"><button data-gap="${last}">空き ${dur(1440 - last)}　＋</button></li>`;
@@ -310,15 +311,22 @@ $("nowBox").addEventListener("click", e => {
 });
 $("list").addEventListener("click", e => {
   if (e.target.closest("[data-fold]")) { settings.fold = !settings.fold; put(SET_KEY, settings); drawList(); return; }
-  const t = e.target.closest("[data-chk],[data-edit],[data-gap],[data-copy],[data-tpl]");
+  const t = e.target.closest("[data-chk],[data-edit],[data-gap],[data-copy],[data-tpl],[data-sub]");
   if (!t) return;
-  if (t.dataset.chk) onCheck(t);
+  if (t.dataset.sub) { // 小さなチェック項目：押すたびに □ ⇔ ☑
+    const it = items.find(x => x.id === Number(t.dataset.sub));
+    it.note = subToggle(it.note, Number(t.dataset.si));
+    save(); drawList(); navigator.vibrate?.(10);
+    const s = subOf(it.note).list;
+    if (s.length && s.every(x => x.d) && !it.done) toast(`「${it.title}」のチェック項目がすべて済みました`, false);
+  }
+  else if (t.dataset.chk) onCheck(t);
   else if (t.dataset.edit) openSheet(items.find(it => it.id === Number(t.dataset.edit)));
   else if (t.dataset.gap) openSheet(null, Number(t.dataset.gap));
   else if (t.dataset.tpl) applyTpl(t.dataset.tpl);
   else if (t.dataset.copy !== undefined) {
     snap();
-    items = days[shift(cur, -1)].map(({ title, start, end, color, note }) => ({ id: newId(), title, start, end, color, note, done: false }));
+    items = days[shift(cur, -1)].map(({ title, start, end, color, note }) => ({ id: newId(), title, start, end, color, note: unchk(note), done: false }));
     render();
   }
 });

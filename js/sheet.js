@@ -270,3 +270,11 @@ $("del").addEventListener("click", () => {
   render();
   toast(`「${it.title}」を削除しました`);
 });
+
+// メモ欄のカーソル位置に「□」を入れる（スマホで□を打つのは手間なので）
+$("boxBtn").addEventListener("click", () => {
+  const n = $("itemNote"), p = n.selectionStart ?? n.value.length;
+  const add = (p && n.value[p - 1] !== " " ? " " : "") + "□";
+  n.value = n.value.slice(0, p) + add + n.value.slice(p);
+  n.focus(); n.setSelectionRange(p + add.length, p + add.length);
+});

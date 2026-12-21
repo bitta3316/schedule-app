@@ -250,3 +250,10 @@ textarea { width: 100%; min-height: 80px; font-family: inherit; font-size: 16px;
   .week li { grid-template-columns: 5.6em minmax(0,1fr) 2.6em 3em; gap: 6px; }
   .rwf { flex-wrap: wrap; } .rwf #rwText { order: 3; flex-basis: 100%; } .rwf button { margin-left: auto; }
 }
+
+/* 予定の中の小さなチェックリスト */
+#list li[data-li] { flex-wrap: wrap; }
+.subl { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 6px; padding: 0 0 8px 52px; }
+.subl button { font-size: 13px; padding: 4px 10px; min-height: 32px; border-radius: 16px; background: var(--bg); color: var(--ink); border: 1px solid var(--line); }
+.subl button[aria-pressed="true"] { color: var(--sub); text-decoration: line-through; }
+.mini { font-size: 13px; padding: 4px 10px; min-height: 32px; border-radius: 16px; background: var(--track); color: var(--ink); }
