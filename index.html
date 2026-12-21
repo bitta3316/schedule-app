@@ -149,7 +149,10 @@
 
 <dialog id="menu">
   <form id="menuForm">
-    <h3 tabindex="-1" autofocus>使い方</h3>
+    <h3 tabindex="-1" autofocus>予定を探す</h3>
+    <input type="search" id="find" placeholder="予定の名前・メモで探す（残っている7日分）" autocomplete="off" aria-label="予定を探す">
+    <ul class="find" id="findList"></ul>
+    <h3>使い方</h3>
     <ul class="help">
       <li>＋ で予定を追加、予定をタップで編集・削除・前後にずらす</li>
       <li>「空き ○分 ＋」をタップすると、その空き時間に予定を入れられる</li>

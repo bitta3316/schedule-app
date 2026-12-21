@@ -109,7 +109,7 @@ dialog { border: 0; padding: 0; width: 100%; max-width: 560px; margin: auto auto
 dialog::backdrop { background: rgba(0,0,0,.4); }
 dialog form { display: grid; gap: 12px; padding: 18px 16px calc(18px + env(safe-area-inset-bottom)); }
 dialog h3 { margin: 0; font-size: 18px; }
-input[type=text], input[type=time], input[type=number], #cdDate { color: var(--ink); width: 100%; font-size: 16px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); min-height: 44px; }
+input[type=text], input[type=search], input[type=time], input[type=number], #cdDate { color: var(--ink); width: 100%; font-size: 16px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); min-height: 44px; }
 .times { display: grid; grid-template-columns: minmax(0,1fr) auto minmax(0,1fr); gap: 8px; align-items: center; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chips button { min-height: 36px; font-size: 14px; border-radius: 18px; }
@@ -261,3 +261,10 @@ textarea { width: 100%; min-height: 80px; font-family: inherit; font-size: 16px;
 .mini { font-size: 13px; padding: 4px 10px; min-height: 32px; border-radius: 16px; background: var(--track); color: var(--ink); }
 .subl.inbox { padding: 4px 0 4px; }
 #toastText { white-space: pre-line; }
+
+/* 予定を探す */
+.find { list-style: none; padding: 0; margin: 6px 0 0; max-height: 40vh; overflow: auto; }
+.find li { border: 0; }
+.find button { width: 100%; text-align: left; display: grid; padding: 6px 10px; margin-bottom: 4px; background: var(--bg); }
+.find .sub { font-size: 12px; }
+#find { width: 100%; }

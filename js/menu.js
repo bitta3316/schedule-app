@@ -170,3 +170,29 @@ $("repList").addEventListener("click", e => {
   settings.reps.splice(Number(i), 1);
   put(SET_KEY, settings); drawReps();
 });
+
+// ===== 予定を探す =====
+// 残っている日（7日分）の予定から、名前かメモに言葉を含むものを新しい日から順に出す
+function findItems(q) {
+  q = q.trim().toLowerCase();
+  if (!q) return [];
+  const out = [];
+  for (const k of Object.keys(days).sort().reverse())
+    for (const it of days[k]) if ((it.title + " " + (it.note || "")).toLowerCase().includes(q)) out.push({ k, it });
+  return out.slice(0, 30);
+}
+$("find").addEventListener("input", () => {
+  const q = $("find").value, r = findItems(q);
+  $("findList").innerHTML = !q.trim() ? "" : r.length ? r.map(({ k, it }) =>
+    `<li><button type="button" data-fk="${k}" data-fid="${it.id}"><span class="sub">${dayLabel(k)} ${toHHMM(it.start)}〜${toHHMM(it.end)}</span>
+      <b>${it.done ? "✓ " : ""}${esc(it.title)}</b>${it.note ? `<span class="sub">${esc(it.note)}</span>` : ""}</button></li>`).join("")
+    : `<li class="sub">見つかりませんでした</li>`;
+});
+// 結果をタップ → その日を開いて、その予定を光らせる
+$("findList").addEventListener("click", e => {
+  const b = e.target.closest("[data-fk]");
+  if (!b) return;
+  $("menu").close(); setTab("plan"); show(b.dataset.fk);
+  const li = document.querySelector(`[data-li="${b.dataset.fid}"]`);
+  if (li) { li.scrollIntoView({ behavior: "smooth", block: "center" }); li.classList.add("flash"); }
+});
