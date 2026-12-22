@@ -15,8 +15,11 @@ function drawHabits() {
     const st = hStreak(h);
     return `<li><label class="chk"><input type="checkbox" data-h="${h.id}" ${h.log.includes(today) ? "checked" : ""} aria-label="今日やった"></label>
       <span class="n">${esc(h.title)}${h7(h)}</span><span class="r">${st ? st + "日連続" : ""}${hOn(h, today) ? "" : "<br><small>今日は休み</small>"}</span>
-      <button class="dw" data-hdw="${h.id}" aria-label="やる曜日を変える（今：${dwName(h)}）">${dwName(h)}</button>
-      <button class="x ${sureDel === h.id ? "sure" : ""}" data-hdel="${h.id}">${sureDel === h.id ? "削除する" : "×"}</button></li>`;
+      <button class="dw" data-hdw="${h.id}" aria-expanded="${dwOpen === h.id}" aria-label="やる曜日（今：${dwName(h)}）">${dwName(h)}</button>
+      <button class="x ${sureDel === h.id ? "sure" : ""}" data-hdel="${h.id}">${sureDel === h.id ? "削除する" : "×"}</button>
+      ${dwOpen === h.id ? `<div class="dwp" role="group" aria-label="やる曜日">
+        ${DW_SETS.map(([d, n]) => `<button data-dset="${d || ""}" aria-pressed="${dwName(h) === n}">${n}</button>`).join("")}<span class="sep"></span>
+        ${[...WEEK].map((w, i) => `<button data-dday="${i}" aria-pressed="${!h.dw || h.dw.includes(i)}">${w}</button>`).join("")}</div>` : ""}</li>`;
   }).join("") || `<li class="sub" style="border:0;display:block">毎日続けたいことを追加しましょう（今日の分をチェックします）。例をタップで追加：
     <div class="chips" style="margin-top:6px">${HABIT_EX.map(t => `<button data-hex="${t}">＋ ${t}</button>`).join("")}</div></li>`;
 }
@@ -32,7 +35,9 @@ function h7(h) {
 }
 // やる曜日：押すたびに 毎日 → 平日 → 土日 → 毎日 …
 const DW_SETS = [[null, "毎日"], [[1, 2, 3, 4, 5], "平日"], [[0, 6], "土日"]];
-const dwName = h => (DW_SETS.find(([d]) => String(d) === String(h.dw || null)) || [0, "毎日"])[1];
+// 名前：決まった組み合わせならその名前、ほかは「月水金」のように曜日を並べる
+const dwName = h => (DW_SETS.find(([d]) => String(d) === String(h.dw || null)) || [0, h.dw.map(i => WEEK[i]).join("")])[1];
+let dwOpen = null; // 曜日を選ぶ欄を開いている習慣の id
 const HABIT_EX = ["水を飲む", "ストレッチ", "読書10分", "日記", "12時までに寝る"];
 $("habitForm").addEventListener("submit", e => {
   e.preventDefault();
@@ -44,12 +49,14 @@ $("habitForm").addEventListener("submit", e => {
   drawHabits();
 });
 $("habitList").addEventListener("click", e => {
-  const { h, hdel, hex, hdw } = e.target.dataset;
-  if (hdw) {
-    const hb = habits.find(x => x.id === Number(hdw));
-    const i = DW_SETS.findIndex(([d]) => String(d) === String(hb.dw || null));
-    const nx = DW_SETS[(i + 1) % DW_SETS.length][0];
-    if (nx) hb.dw = nx; else delete hb.dw;
+  const { h, hdel, hex, hdw, dset, dday } = e.target.dataset;
+  if (hdw) { dwOpen = dwOpen === Number(hdw) ? null : Number(hdw); drawHabits(); return; } // 曜日を選ぶ欄を開く・閉じる
+  if (dset !== undefined || dday !== undefined) {
+    const hb = habits.find(x => x.id === dwOpen);
+    let dw = dset !== undefined ? (dset ? dset.split(",").map(Number) : null)
+      : (() => { const s = new Set(hb.dw || [0, 1, 2, 3, 4, 5, 6]), d = Number(dday); s.has(d) ? s.delete(d) : s.add(d); return [...s].sort((a, b) => a - b); })();
+    if (dw && (dw.length === 7 || !dw.length)) dw = null; // 全部・ゼロ → 毎日
+    if (dw) hb.dw = dw; else delete hb.dw;
     saveHabits(); refresh(); return;
   }
   if (hex) { $("habitIn").value = hex; $("habitForm").requestSubmit(); return; }
