@@ -81,9 +81,16 @@ function dueText(due) {
 }
 // しめきりの近い順（しめきりなしは後ろ、その中は入れた順）
 const sortTodos = () => todos.sort((a, b) => (a.due || "9999").localeCompare(b.due || "9999"));
+let tEdit = null; // 直している途中のやることの id
+// しめきりを「名前 M/D」の形の文字に戻す（直すときの入力欄用）
+const todoText = t => t.title + (t.due ? ` ${Number(t.due.slice(5, 7))}/${Number(t.due.slice(8))}` : "");
 function drawTodo() {
   $("todoCount").textContent = todos.length ? todos.length + "件" : "";
-  $("todoList").innerHTML = todos.map(t => `<li><span class="n">${esc(t.title)}${t.due ? dueText(t.due) : ""}</span>
+  if (tEdit && document.activeElement?.id === "tEditIn") return; // 入力中は描き直さない
+  $("todoList").innerHTML = todos.map(t => t.id === tEdit
+    ? `<li class="tedit"><input type="text" id="tEditIn" value="${esc(todoText(t))}" aria-label="やることを直す（終わりに M/D でしめきり）" autocomplete="off">
+      <button data-tsave="${t.id}">保存</button><button data-tdel="${t.id}" class="del">削除</button></li>`
+    : `<li><button class="n tname" data-tedit="${t.id}" aria-label="${esc(t.title)}（タップで直す）">${esc(t.title)}${t.due ? dueText(t.due) : ""}</button>
     <button data-plan="${t.id}">時間を決める</button>
     <button data-tdone="${t.id}" aria-label="完了">✓</button></li>`).join("")
     + (todos.length ? `<li style="border:0"><button id="todoAuto" style="width:100%">今日の空き時間に全部入れる（1件30分）</button></li>` : "");
@@ -119,7 +126,16 @@ $("todoForm").addEventListener("submit", e => {
   drawTodo(); drawNow(); // しめきりが近ければ「今の予定」の欄にも出す
 });
 $("todoList").addEventListener("click", e => {
-  const { plan, tdone } = e.target.dataset;
+  const { plan, tdone, tedit, tsave, tdel } = e.target.closest("button")?.dataset || {};
+  if (tedit) { tEdit = Number(tedit); drawTodo(); $("tEditIn").focus(); return; }
+  if (tsave) return saveTodoEdit();
+  if (tdel) { // 完了にせずに消す（XP なし・取り消せる）
+    const t = todos.find(x => x.id === Number(tdel));
+    snap(); undo.todos = todos.map(x => ({ ...x }));
+    todos = todos.filter(x => x !== t); tEdit = null; put(TODO_KEY, todos); render();
+    toast(`「${t.title}」を消しました`);
+    return;
+  }
   if (tdone) {
     const t = todos.find(x => x.id === Number(tdone));
     todos = todos.filter(x => x !== t); put(TODO_KEY, todos); drawTodo();
@@ -151,4 +167,22 @@ $("note").addEventListener("input", () => {
   put(NOTE_KEY, notes);
   $("noteState").textContent = "保存しました";
   if (cur === today) { checkMissions(); drawGame(); drawMissions(); }
+});
+
+// 直したやることを保存する（「名前 M/D」でしめきりも直せる・日付を消せばしめきりなし）
+function saveTodoEdit() {
+  const t = todos.find(x => x.id === tEdit), v = $("tEditIn").value.trim();
+  tEdit = null;
+  if (t && v) {
+    const { title, due } = parseDue(v.slice(0, 100));
+    t.title = title;
+    if (due) t.due = due; else delete t.due;
+    sortTodos(); put(TODO_KEY, todos);
+  }
+  drawTodo(); drawNow();
+}
+$("todoList").addEventListener("keydown", e => {
+  if (e.target.id !== "tEditIn" || e.isComposing) return; // 日本語の変換中の Enter は使わない
+  if (e.key === "Enter") { e.preventDefault(); saveTodoEdit(); }
+  else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); tEdit = null; drawTodo(); }
 });

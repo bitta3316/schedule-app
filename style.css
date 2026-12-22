@@ -278,3 +278,8 @@ textarea { width: 100%; min-height: 80px; font-family: inherit; font-size: 16px;
 /* やることのしめきり */
 .due { display: block; font-size: 12px; color: var(--sub); }
 .due.soon { color: var(--red-ink); font-weight: 700; }
+
+/* やることを直す */
+.todo .tname { background: none; text-align: left; padding: 4px; min-height: 44px; font-size: inherit; }
+.todo li.tedit input { flex: 1; }
+.todo .del { color: var(--red-ink); background: none; }
