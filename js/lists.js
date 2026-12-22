@@ -11,10 +11,12 @@ function drawDot() {
 function drawHabits() {
   const n = habits.filter(h => h.log.includes(today)).length, all = habitsToday().length;
   $("habitCount").textContent = habits.length ? `今日 ${n}/${all}` : "";
+  if (hEdit && document.activeElement?.id === "hEditIn") return; // 名前を直している間は描き直さない
   $("habitList").innerHTML = habits.map(h => {
     const st = hStreak(h);
     return `<li><label class="chk"><input type="checkbox" data-h="${h.id}" ${h.log.includes(today) ? "checked" : ""} aria-label="今日やった"></label>
-      <span class="n">${esc(h.title)}${h7(h)}</span><span class="r">${st ? st + "日連続" : ""}${hOn(h, today) ? "" : "<br><small>今日は休み</small>"}</span>
+      <span class="n">${hEdit === h.id ? `<input type="text" id="hEditIn" value="${esc(h.title)}" aria-label="習慣の名前を直す" autocomplete="off">`
+        : `<button class="hname" data-hren="${h.id}" aria-label="${esc(h.title)}（タップで名前を直す）">${esc(h.title)}</button>`}${h7(h)}</span><span class="r">${st ? st + "日連続" : ""}${hOn(h, today) ? "" : "<br><small>今日は休み</small>"}</span>
       <button class="dw" data-hdw="${h.id}" aria-expanded="${dwOpen === h.id}" aria-label="やる曜日（今：${dwName(h)}）">${dwName(h)}</button>
       <button class="x ${sureDel === h.id ? "sure" : ""}" data-hdel="${h.id}">${sureDel === h.id ? "削除する" : "×"}</button>
       ${dwOpen === h.id ? `<div class="dwp" role="group" aria-label="やる曜日">
@@ -37,6 +39,7 @@ function h7(h) {
 const DW_SETS = [[null, "毎日"], [[1, 2, 3, 4, 5], "平日"], [[0, 6], "土日"]];
 // 名前：決まった組み合わせならその名前、ほかは「月水金」のように曜日を並べる
 const dwName = h => (DW_SETS.find(([d]) => String(d) === String(h.dw || null)) || [0, h.dw.map(i => WEEK[i]).join("")])[1];
+let hEdit = null; // 名前を直している習慣の id
 let dwOpen = null; // 曜日を選ぶ欄を開いている習慣の id
 const HABIT_EX = ["水を飲む", "ストレッチ", "読書10分", "日記", "12時までに寝る"];
 $("habitForm").addEventListener("submit", e => {
@@ -49,7 +52,8 @@ $("habitForm").addEventListener("submit", e => {
   drawHabits();
 });
 $("habitList").addEventListener("click", e => {
-  const { h, hdel, hex, hdw, dset, dday } = e.target.dataset;
+  const { h, hdel, hex, hdw, dset, dday, hren } = e.target.closest("button,input")?.dataset || {};
+  if (hren) { hEdit = Number(hren); drawHabits(); $("hEditIn").focus(); $("hEditIn").select(); return; }
   if (hdw) { dwOpen = dwOpen === Number(hdw) ? null : Number(hdw); drawHabits(); return; } // 曜日を選ぶ欄を開く・閉じる
   if (dset !== undefined || dday !== undefined) {
     const hb = habits.find(x => x.id === dwOpen);
@@ -208,3 +212,17 @@ $("todoList").addEventListener("keydown", e => {
   if (e.key === "Enter") { e.preventDefault(); saveTodoEdit(); }
   else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); tEdit = null; drawTodo(); }
 });
+
+// 習慣の名前を直す：Enter かほかの所を押すと保存、Escape でやめる
+function saveHabitName(keep) {
+  const hb = habits.find(x => x.id === hEdit), v = $("hEditIn")?.value.trim();
+  hEdit = null;
+  if (keep && hb && v) { hb.title = v.slice(0, 100); saveHabits(); }
+  drawHabits();
+}
+$("habitList").addEventListener("keydown", e => {
+  if (e.target.id !== "hEditIn" || e.isComposing) return;
+  if (e.key === "Enter") { e.preventDefault(); saveHabitName(true); }
+  else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); saveHabitName(false); }
+});
+$("habitList").addEventListener("focusout", e => { if (e.target.id === "hEditIn" && hEdit) saveHabitName(true); });
