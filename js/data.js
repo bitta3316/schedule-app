@@ -69,11 +69,23 @@ let game = Object.assign({ xp: 0, good: [], perfect: [], badges: {}, daily: {}, 
 const HABIT_KEY = "schedule-habits";
 let habits = get(HABIT_KEY, []); // [{ id, title, log: ["2026-12-18", ...] }]
 function saveHabits() { for (const h of habits) h.log = h.log.slice(-400); put(HABIT_KEY, habits); }
+// 習慣をやる日か（h.dw：やる曜日の配列 0=日〜6=土。ないときは毎日）
+function hOn(h, k) {
+  if (!h.dw) return true;
+  const [y, m, d] = k.split("-").map(Number);
+  return h.dw.includes(new Date(y, m - 1, d).getDay());
+}
+// 連続日数：やらない曜日は飛ばして数える（今日がまだなら昨日から数える）
 function hStreak(h) {
   let k = h.log.includes(today) ? today : shift(today, -1), n = 0;
-  while (h.log.includes(k)) { n++; k = shift(k, -1); }
+  for (let i = 0; i < 400; i++, k = shift(k, -1)) {
+    if (h.log.includes(k)) n++;
+    else if (hOn(h, k)) break;
+  }
   return n;
 }
+// 今日やることになっている習慣（やらない曜日でも、やった分は数に入れる）
+const habitsToday = () => habits.filter(h => hOn(h, today) || h.log.includes(today));
 function stat() { return game.stats[today] = game.stats[today] || {}; }
 function saveGame() {
   game.good = game.good.slice(-400);
@@ -131,7 +143,7 @@ function seeded(str) {
 function todaysMissions() {
   if (!game.mset[today]) {
     const r = seeded(today);
-    const pool = MISSIONS.filter(m => m[0] !== "habit" || habits.length); // 習慣がないなら習慣ミッションは出さない
+    const pool = MISSIONS.filter(m => m[0] !== "habit" || habitsToday().length); // 今日やる習慣がないなら習慣ミッションは出さない
     game.mset[today] = pool.map(m => [r(), m[0]]).sort((a, b) => a[0] - b[0]).slice(0, 3).map(x => x[1]);
     saveGame();
   }
@@ -145,7 +157,7 @@ function mctx() {
     timers: st.timers || 0, todos: st.todos || 0,
     rate: a.length ? done.length / a.length : 0, planned: a.length,
     memo: (notes[today] || "").trim() ? 1 : 0,
-    habitAll: habits.length, habitDone: habits.filter(h => h.log.includes(today)).length,
+    habitAll: habitsToday().length, habitDone: habits.filter(h => h.log.includes(today)).length,
   };
 }
 function checkMissions() {

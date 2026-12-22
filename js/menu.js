@@ -92,7 +92,8 @@ $("bkLoad").addEventListener("click", () => {
     saveGame();
   }
   if (Array.isArray(d.habits)) for (const h of d.habits) if (h && typeof h.title === "string" && !habits.some(x => x.title === h.title))
-    habits.push({ id: newId(), title: h.title.slice(0, 100), log: Array.isArray(h.log) ? h.log.filter(k => /^\d{4}-\d{2}-\d{2}$/.test(k)) : [] });
+    habits.push({ id: newId(), title: h.title.slice(0, 100), log: Array.isArray(h.log) ? h.log.filter(k => /^\d{4}-\d{2}-\d{2}$/.test(k)) : [],
+      ...(Array.isArray(h.dw) && h.dw.length && h.dw.every(x => Number.isInteger(x) && x >= 0 && x <= 6) ? { dw: h.dw } : {}) });
   saveHabits();
   for (const k of Object.keys(d.archive || {})) {
     const r = d.archive[k];
