@@ -308,3 +308,21 @@ $("actHint").addEventListener("click", e => {
 });
 // 名前が変わったら（上の「前回の色と長さを入れる」のあとで）ヒントを出し直す
 $("title").addEventListener("input", () => drawActHint(H[$("title").value.trim()]));
+
+// 終わっていない予定をまとめて次の日へ（それぞれ同じ時刻かその後、だめなら0時から空きを探す・1回で取り消せる）
+function moveAllToNext(list) {
+  const t = shift(cur, 1), tm = (days[t] || []).map(x => ({ ...x }));
+  snap();
+  undo.other = { key: t, items: tm.map(x => ({ ...x })) };
+  let n = 0;
+  for (const it of list) {
+    const len = it.end - it.start, s = freeSlot(it.start, len, tm) ?? freeSlot(0, len, tm);
+    if (s === null) continue; // 入らないものは今日に残す
+    tm.push({ id: newId(), title: it.title, start: s, end: s + len, color: it.color, note: unchk(it.note), done: false });
+    tm.sort((a, b) => a.start - b.start);
+    items = items.filter(x => x !== it); n++;
+  }
+  days[t] = tm;
+  render();
+  toast(n ? `${n}件を${dayLabel(t)}に移しました${n < list.length ? `（入りきらない${list.length - n}件は残しています）` : ""}` : "次の日にあいている時間がありません", !!n);
+}
