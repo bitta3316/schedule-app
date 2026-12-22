@@ -102,6 +102,17 @@ function weekSum(ws, n = 7) {
     const score = r[1] ? r[0] / r[1] * 1000 + r[2] : -1; // 達成率が高い日、同じなら XP が多い日
     if (r[1] && (!s.best || score > s.best[1])) s.best = [k, score, r[0], r[1]];
   }
+  // 習慣ごと：やる日のうち何日やったか（作った日より前と、今日より後は数えない）
+  s.hab = habits.map(h => {
+    const from = [dateKey(new Date(h.id)), ...h.log].sort()[0]; // id は作った時刻（バックアップから戻したときは最初の記録の日）
+    let done = 0, plan = 0;
+    for (let i = 0; i < n; i++) {
+      const k = shift(ws, i);
+      if (k < from || k > today) continue;
+      if (h.log.includes(k)) { done++; plan++; } else if (hOn(h, k)) plan++;
+    }
+    return [h.title, done, plan];
+  }).filter(x => x[2]);
   return s;
 }
 function diff(a, b, unit = "", vs = "先々週") {
@@ -142,7 +153,9 @@ function repBody(s, p, vs, empty) {
         <div><b>+${s.xp}</b><span class="sub">XP</span>${diff(s.xp, p.xp, "", vs)}</div></div>
       <div class="sub">記録した日 ${s.days}日・平均満足度 ${mood}</div>
       ${s.best ? `<p style="margin:8px 0">いちばん良かった日：<b>${dayLabel(s.best[0])}</b>（${s.best[2]}/${s.best[3]} 完了）</p>` : ""}
-      ${cats ? `<div class="sub" style="font-weight:600">カテゴリ別の時間</div><ul class="cats">${cats}</ul>` : ""}`;
+      ${cats ? `<div class="sub" style="font-weight:600">カテゴリ別の時間</div><ul class="cats">${cats}</ul>` : ""}
+      ${s.hab.length ? `<div class="sub" style="font-weight:600;margin-top:8px">習慣</div><ul class="cats">${s.hab.map(([t, d, pl]) => `<li><span>${esc(t)}</span>
+        <div class="meter"><i style="width:${d / pl * 100}%;background:#2b9a66"></i></div><span class="r">${d}/${pl}日</span></li>`).join("")}</ul>` : ""}`;
   }
 }
 $("reportBtn").addEventListener("click", openReport);
