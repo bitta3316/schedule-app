@@ -77,9 +77,10 @@ function hOn(h, k) {
 }
 // 連続日数：やらない曜日は飛ばして数える（今日がまだなら昨日から数える）
 function hStreak(h) {
-  let k = h.log.includes(today) ? today : shift(today, -1), n = 0;
+  const L = new Set(h.log); // 何度も探すので、配列より速い Set にする
+  let k = L.has(today) ? today : shift(today, -1), n = 0;
   for (let i = 0; i < 400; i++, k = shift(k, -1)) {
-    if (h.log.includes(k)) n++;
+    if (L.has(k)) n++;
     else if (hOn(h, k)) break;
   }
   return n;

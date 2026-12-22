@@ -23,8 +23,9 @@ function drawHabits() {
 // この7日間（6日前〜今日）にやった日を ● 、やっていない日を ○ で並べる
 function h7(h) {
   let dots = "", cnt = 0;
+  const L = new Set(h.log);
   for (let i = 6; i >= 0; i--) {
-    const k = shift(today, -i), on = h.log.includes(k); cnt += on;
+    const k = shift(today, -i), on = L.has(k); cnt += on;
     dots += `<i class="${on ? "on" : hOn(h, k) ? "" : "off"}" title="${dayLabel(k)}"></i>`; // off：やらない曜日
   }
   return `<span class="h7" role="img" aria-label="この7日間で${cnt}日">${dots}</span>`;

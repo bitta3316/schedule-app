@@ -190,8 +190,8 @@ function drawCal() {
     html += `<button class="${lv ? "l" + lv : ""} ${k === today ? "today" : ""}" data-cal="${k}" aria-label="${dayLabel(k)}"></button>`;
     k = shift(k, 1);
   }
-  $("cal").innerHTML = html;
-  $("cal").scrollLeft = $("cal").scrollWidth;
+  // 前と同じなら作り直さない（15秒ごとの描き直しで、毎回レイアウトを計算し直さないため）
+  if (html !== drawCal.last) { drawCal.last = html; $("cal").innerHTML = html; $("cal").scrollLeft = $("cal").scrollWidth; }
   $("calSpan").textContent = `${dayLabel(start)}〜`;
   const ks = Object.keys(archive).filter(d => archive[d][1]).sort();
   $("stDays").textContent = ks.length + "日";
