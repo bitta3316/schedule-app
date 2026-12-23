@@ -1,4 +1,4 @@
-// テスト：睡眠の予定から、寝る時刻・起きる時刻の平均（5分単位）と長さを出す・記録が少ないときは出さない
+// テスト：睡眠の予定から、寝る時刻・起きる時刻・長さの平均（5分単位）を出す・0時を過ぎて寝た日も数える・記録が少ないときは出さない
 // 実行方法：npm test（すべて）／ node tests/sleep_rhythm.test.js（これだけ）
 const URL = 'file://' + require('path').resolve(__dirname, '..', 'index.html');
 const { chromium } = require('playwright');
@@ -15,5 +15,8 @@ const { chromium } = require('playwright');
     days[shift(today,-2)]=[{id:2,title:'睡眠',start:0,end:390,color:c},{id:3,title:'睡眠',start:1410,end:1440,color:c},{id:8,title:'昼寝',start:780,end:810,color:c}];
     days[shift(today,-1)]=[{id:4,title:'睡眠',start:0,end:420,color:c}]; });
   console.log('avg:', await sl());
+  // 0時を過ぎてから寝た日（0:30〜7:00）も入る：寝る (23:00, 23:30, 24:30) → 平均 23:40、起きる (6:30, 7:00, 7:00)
+  await p.evaluate(()=>{ days[today]=[{id:5,title:'睡眠',start:30,end:420,color:PALETTE[8]}]; });
+  console.log('after midnight:', await sl());
   console.log('errors', errs); await b.close();
 })();

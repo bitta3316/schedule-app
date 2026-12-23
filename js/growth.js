@@ -51,21 +51,26 @@ function diffBars(by) {
       <div class="dtrack"><i class="${d > 0 ? "over" : "early"}" style="width:${Math.abs(d) / max * 50}%"></i></div>
       <span class="r">${fmtDiff(d)}</span></li>`).join("")}</ul>`;
 }
-// 睡眠のリズム：残っている7日分の「睡眠」の予定から、寝る時刻と起きる時刻の平均を出す
-// 寝る時刻＝18時以降に始まる睡眠の開始、起きる時刻＝昼12時までに終わる睡眠（0時台から）の終わり
+// 睡眠のリズム：残っている日の「睡眠」の予定から、寝る時刻・起きる時刻・長さの平均を出す
+// 1晩ずつ見る：前の日の18時以降に始まる睡眠（なければ、その日の0〜6時に始まる睡眠＝0時を過ぎてから寝た）〜その日の昼12時までの終わり
 function sleepRhythm() {
-  const bed = [], wake = [];
+  const bed = [], wake = [], len = [];
+  const sl = k => (days[k] || []).filter(x => catOf(x) === 8);
   for (const k of Object.keys(days)) {
-    const sl = days[k].filter(x => catOf(x) === 8);
-    const b = sl.filter(x => x.start >= 1080).map(x => x.start), w = sl.filter(x => x.start < 360 && x.end <= 720).map(x => x.end);
-    if (b.length) bed.push(Math.min(...b));
-    if (w.length) wake.push(Math.max(...w));
+    const ev = sl(shift(k, -1)).filter(x => x.start >= 1080), mo = sl(k).filter(x => x.start < 360 && x.end <= 720);
+    // 寝る時刻は「前の日の0時」から数えた分で持つ（0:30 に寝たら 1470）。平均を取っても0時の前後でおかしくならない
+    const b = ev.length ? Math.min(...ev.map(x => x.start)) : mo.some(x => x.start > 0) ? 1440 + Math.min(...mo.map(x => x.start)) : null;
+    const w = mo.length ? Math.max(...mo.map(x => x.end)) : null;
+    if (b != null && (ev.length || days[shift(k, -1)])) bed.push(b); // 前の日が残っていないとき 0:00 始まりは寝た時刻が分からない
+    if (w != null) wake.push(w);
+    if (b != null && w != null) len.push(1440 + w - b);
   }
   if (bed.length < 2 && wake.length < 2) return "";
   const avg = a => Math.round(a.reduce((x, y) => x + y, 0) / a.length / 5) * 5;
-  const b = bed.length >= 2 ? avg(bed) : null, w = wake.length >= 2 ? avg(wake) : null;
-  const len = b != null && w != null ? 1440 - b + w : null;
-  return `睡眠のリズム（予定から）：${b != null ? `寝る ${toHHMM(b % 1440)}` : ""}${b != null && w != null ? " → " : ""}${w != null ? `起きる ${toHHMM(w)}` : ""}${len ? `（${dur(len)}）` : ""}`;
+  const parts = [];
+  if (bed.length >= 2) parts.push(`寝る ${toHHMM(avg(bed) % 1440)}`);
+  if (wake.length >= 2) parts.push(`起きる ${toHHMM(avg(wake))}`);
+  return `睡眠のリズム（予定から）：${parts.join(" → ")}${len.length >= 2 ? `（平均 ${dur(avg(len))}）` : ""}`;
 }
 function drawCats() {
   $("sleepAvg").textContent = sleepRhythm();
