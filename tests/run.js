@@ -7,7 +7,7 @@ function runOnce(f) {
   try {
     const out = execFileSync(process.execPath, [path.join(__dirname, f)], { encoding: "utf8", timeout: 180000, stdio: ["ignore", "pipe", "pipe"] });
     return { ok: /errors \[\]\s*$/.test(out), out };
-  } catch (e) { return { ok: false, out: (e.stdout || "") + (e.stderr || "") }; }
+  } catch (e) { return { ok: false, out: (e.stdout || "") + (e.stderr || ""), err: e.stderr || "", std: e.stdout || "" }; }
 }
 let flaky = 0;
 for (const f of files) {
@@ -16,7 +16,8 @@ for (const f of files) {
   if (!r.ok) { retried = true; var first = r.out; r = runOnce(f); }
   console.log(`${r.ok ? (retried ? "合格（再実行で）" : "合格") : "失敗"}  ${f}`);
   if (r.ok && retried) { flaky++; console.log("  1回目の出力（要点）：\n  " + first.split("\n").filter(l => /^\S/.test(l) && !/^[\]}]/.test(l) && !/^Node\.js/.test(l)).slice(-8).join("\n  ")); }
-  if (!r.ok) { failed++; console.log(r.out.split("\n").slice(-15).join("\n")); }
+  // 失敗したときは、テストの出力と、エラーの最初の部分（どの操作で止まったか）を出す
+  if (!r.ok) { failed++; console.log(r.err ? (r.std.trim() + "\n  --- エラー ---\n" + r.err.split("\n").slice(0, 14).join("\n")) : r.out.split("\n").slice(-15).join("\n")); }
 }
 if (flaky) console.log(`※ ${flaky}件は1回目に失敗し、再実行で合格しました（タイミングが不安定なテスト）`);
 console.log(`\n${files.length - failed}/${files.length} 合格`);
