@@ -89,6 +89,21 @@ function firstGap(s, len) {
 }
 // 終わりに「12/25」「12/25まで」と書いたら、しめきりとして読み取る
 // 年は書かないので、今日より30日以上前になる日付は来年とみなす（12月に「1/10まで」と書いたとき）
+// やることの書き方：「名前 60分 12/25まで」のように、終わりに かかる時間（○分・○時間・○時間○分）と しめきり を書ける（順番は自由）
+function parseTodo(text) {
+  let rest = text.trim(), due, len;
+  for (let i = 0; i < 2; i++) {
+    const m = rest.match(/\s+(?:(\d{1,2})時間(?:(\d{1,2})分)?|(\d{1,3})分)$/);
+    if (m && len == null) {
+      const v = m[3] ? Number(m[3]) : Number(m[1]) * 60 + Number(m[2] || 0);
+      if (v >= 5 && v <= 720) { len = Math.round(v / 5) * 5; rest = rest.slice(0, m.index).trim(); continue; }
+    }
+    const d = parseDue(rest);
+    if (d.due && !due) { due = d.due; rest = d.title; continue; }
+    break;
+  }
+  return { title: rest || text, ...(due ? { due } : {}), ...(len ? { len } : {}) };
+}
 function parseDue(text) {
   const m = text.match(/\s*(\d{1,2})\/(\d{1,2})\s*(まで)?$/);
   if (!m) return { title: text };
@@ -100,26 +115,27 @@ function parseDue(text) {
   return title ? { title, due } : { title: text };
 }
 // しめきりまでの日数の表示（過ぎた・今日・明日は赤）
-function dueText(due) {
+function dueText(due, len) {
+  if (!due) return len ? `<span class="due">${dur(len)}</span>` : ""; // かかる時間だけ
   const n = Math.round((new Date(due) - new Date(today)) / 86400000);
   const t = n < 0 ? `${-n}日過ぎ` : n === 0 ? "今日まで" : n === 1 ? "明日まで" : `あと${n}日`;
-  return `<span class="due ${n <= 1 ? "soon" : ""}">${Number(due.slice(5, 7))}/${Number(due.slice(8))} ${t}</span>`;
+  return `<span class="due ${n <= 1 ? "soon" : ""}">${len ? dur(len) + "・" : ""}${Number(due.slice(5, 7))}/${Number(due.slice(8))} ${t}</span>`;
 }
 // しめきりの近い順（しめきりなしは後ろ、その中は入れた順）
 const sortTodos = () => todos.sort((a, b) => (a.due || "9999").localeCompare(b.due || "9999"));
 let tEdit = null; // 直している途中のやることの id
 // しめきりを「名前 M/D」の形の文字に戻す（直すときの入力欄用）
-const todoText = t => t.title + (t.due ? ` ${Number(t.due.slice(5, 7))}/${Number(t.due.slice(8))}` : "");
+const todoText = t => t.title + (t.len ? ` ${t.len}分` : "") + (t.due ? ` ${Number(t.due.slice(5, 7))}/${Number(t.due.slice(8))}` : "");
 function drawTodo() {
   $("todoCount").textContent = todos.length ? todos.length + "件" : "";
   if (tEdit && document.activeElement?.id === "tEditIn") return; // 入力中は描き直さない
   $("todoList").innerHTML = todos.map(t => t.id === tEdit
-    ? `<li class="tedit"><input type="text" id="tEditIn" value="${esc(todoText(t))}" aria-label="やることを直す（終わりに M/D でしめきり）" autocomplete="off">
+    ? `<li class="tedit"><input type="text" id="tEditIn" value="${esc(todoText(t))}" aria-label="やることを直す（終わりに ○分 でかかる時間、M/D でしめきり）" autocomplete="off">
       <button data-tsave="${t.id}">保存</button><button data-tdel="${t.id}" class="del">削除</button></li>`
-    : `<li><button class="n tname" data-tedit="${t.id}" aria-label="${esc(t.title)}（タップで直す）">${esc(t.title)}${t.due ? dueText(t.due) : ""}</button>
+    : `<li><button class="n tname" data-tedit="${t.id}" aria-label="${esc(t.title)}（タップで直す）">${esc(t.title)}${dueText(t.due, t.len)}</button>
     <button data-plan="${t.id}">時間を決める</button>
     <button data-tdone="${t.id}" aria-label="完了">✓</button></li>`).join("")
-    + (todos.length ? `<li style="border:0"><button id="todoAuto" style="width:100%">今日の空き時間に全部入れる（1件30分）</button></li>` : "");
+    + (todos.length ? `<li style="border:0"><button id="todoAuto" style="width:100%">今日の空き時間に全部入れる（時間を書いていないものは30分）</button></li>` : "");
 }
 // やることを、今からの空き時間に順番に入れる（名前から色とカテゴリを決める・取り消せる）
 function autoTodos() {
@@ -129,7 +145,7 @@ function autoTodos() {
   undo.todos = todos.map(t => ({ ...t }));
   let n = 0;
   for (const t of [...todos]) {
-    const len = H[t.title]?.len || 30, s = freeSlot(from, len, items); // 毎回「今」から探すので、前のすき間も使える
+    const len = t.len || H[t.title]?.len || 30, s = freeSlot(from, len, items); // 毎回「今」から探すので、前のすき間も使える
     if (s === null) continue; // 入らないものは残して、次の（短い）ものを試す
     const g = guessCat(t.title);
     items.push({ id: newId(), title: t.title, start: s, end: s + len, color: H[t.title]?.color || PALETTE[g >= 0 ? g : 7], note: "", done: false });
@@ -145,8 +161,7 @@ $("todoForm").addEventListener("submit", e => {
   e.preventDefault();
   const t = $("todoIn").value.trim();
   if (!t) return;
-  const { title, due } = parseDue(t.slice(0, 100));
-  todos.push(due ? { id: newId(), title, due } : { id: newId(), title });
+  todos.push({ id: newId(), ...parseTodo(t.slice(0, 100)) });
   sortTodos(); put(TODO_KEY, todos);
   $("todoIn").value = "";
   drawTodo(); drawNow(); // しめきりが近ければ「今の予定」の欄にも出す
@@ -174,12 +189,13 @@ function planTodoAt(id) {
   const t = todos.find(x => x.id === id);
   if (!t) return;
   const base = cur === today ? Math.ceil(nowMin() / 5) * 5 : 540;
-  const len = H[t.title] ? H[t.title].len : 30;
+  const len = t.len || pastTitles()[t.title]?.len || 30;
   const s = firstGap(base, len) ?? firstGap(0, 5) ?? 0;
   openSheet(null, s);
   planTodo = t.id;
   $("title").value = t.title;
   $("title").dispatchEvent(new Event("input")); // 名前の候補から色と長さを入れる
+  if (t.len) { $("end").value = toInput(Math.min(s + t.len, 1440)); drawActHint(H[t.title]); } // 書いておいた時間を優先
 }
 
 // ===== この日のメモ =====
@@ -200,9 +216,10 @@ function saveTodoEdit() {
   const t = todos.find(x => x.id === tEdit), v = $("tEditIn").value.trim();
   tEdit = null;
   if (t && v) {
-    const { title, due } = parseDue(v.slice(0, 100));
+    const { title, due, len } = parseTodo(v.slice(0, 100));
     t.title = title;
     if (due) t.due = due; else delete t.due;
+    if (len) t.len = len; else delete t.len;
     sortTodos(); put(TODO_KEY, todos);
   }
   drawTodo(); drawNow();
