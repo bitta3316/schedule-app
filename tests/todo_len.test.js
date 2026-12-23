@@ -11,6 +11,7 @@ const { chromium } = require('playwright');
   await p.evaluate(()=>setTab('habit'));
   for (const t of ['レポート 60分 12/25まで','大掃除 1時間30分','ゴミ出し']) { await p.fill('#todoIn',t); await p.press('#todoIn','Enter'); }
   console.log('list:', await p.$$eval('#todoList .tname',a=>a.map(x=>x.innerText.replace(/\s+/g,' ')).join(' | ')));
+  console.log('count:', await p.textContent('#todoCount'));
   await p.click('[data-tedit] >> nth=0'); console.log('edit text:', await p.inputValue('#tEditIn')); await p.press('#tEditIn','Escape');
   await p.click('[data-plan] >> nth=1'); console.log('plan sheet:', await p.inputValue('#title'), await p.inputValue('#start'), await p.inputValue('#end')); await p.keyboard.press('Escape');
   await p.click('#todoAuto');

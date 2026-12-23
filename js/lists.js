@@ -127,7 +127,8 @@ let tEdit = null; // 直している途中のやることの id
 // しめきりを「名前 M/D」の形の文字に戻す（直すときの入力欄用）
 const todoText = t => t.title + (t.len ? ` ${t.len}分` : "") + (t.due ? ` ${Number(t.due.slice(5, 7))}/${Number(t.due.slice(8))}` : "");
 function drawTodo() {
-  $("todoCount").textContent = todos.length ? todos.length + "件" : "";
+  const sum = todos.reduce((a, t) => a + (t.len || 0), 0); // 時間を書いたやることの合計
+  $("todoCount").textContent = todos.length ? todos.length + "件" + (sum ? `・${dur(sum)}` : "") : "";
   if (tEdit && document.activeElement?.id === "tEditIn") return; // 入力中は描き直さない
   $("todoList").innerHTML = todos.map(t => t.id === tEdit
     ? `<li class="tedit"><input type="text" id="tEditIn" value="${esc(todoText(t))}" aria-label="やることを直す（終わりに ○分 でかかる時間、M/D でしめきり）" autocomplete="off">
