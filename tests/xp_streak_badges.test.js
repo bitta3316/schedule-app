@@ -21,8 +21,8 @@ const { chromium, devices } = require('playwright');
   // チェックを外すと XP が戻る
   await p.locator('[data-chk]:checked').first().click(); console.log('uncheck |', await g());
   await p.click('#badgeBtn'); console.log('badges:', (await p.$$eval('.badge:not(.off) b', a=>a.map(x=>x.textContent))).join(','));
+  // バッジの画面を閉じられること（キーボードの Escape。結果を確かめてから errors を出す）
+  await p.keyboard.press('Escape'); if (await p.$eval('#badgeDlg', d => d.open)) errs.push('バッジの画面が閉じない');
   console.log('errors', errs);
-  await p.click('#badgeClose'); 
-  await p.click('#badgeBtn'); 
   await b.close();
 })();
