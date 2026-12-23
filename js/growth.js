@@ -51,7 +51,24 @@ function diffBars(by) {
       <div class="dtrack"><i class="${d > 0 ? "over" : "early"}" style="width:${Math.abs(d) / max * 50}%"></i></div>
       <span class="r">${fmtDiff(d)}</span></li>`).join("")}</ul>`;
 }
+// 睡眠のリズム：残っている7日分の「睡眠」の予定から、寝る時刻と起きる時刻の平均を出す
+// 寝る時刻＝18時以降に始まる睡眠の開始、起きる時刻＝昼12時までに終わる睡眠（0時台から）の終わり
+function sleepRhythm() {
+  const bed = [], wake = [];
+  for (const k of Object.keys(days)) {
+    const sl = days[k].filter(x => catOf(x) === 8);
+    const b = sl.filter(x => x.start >= 1080).map(x => x.start), w = sl.filter(x => x.start < 360 && x.end <= 720).map(x => x.end);
+    if (b.length) bed.push(Math.min(...b));
+    if (w.length) wake.push(Math.max(...w));
+  }
+  if (bed.length < 2 && wake.length < 2) return "";
+  const avg = a => Math.round(a.reduce((x, y) => x + y, 0) / a.length / 5) * 5;
+  const b = bed.length >= 2 ? avg(bed) : null, w = wake.length >= 2 ? avg(wake) : null;
+  const len = b != null && w != null ? 1440 - b + w : null;
+  return `睡眠のリズム（予定から）：${b != null ? `寝る ${toHHMM(b % 1440)}` : ""}${b != null && w != null ? " → " : ""}${w != null ? `起きる ${toHHMM(w)}` : ""}${len ? `（${dur(len)}）` : ""}`;
+}
 function drawCats() {
+  $("sleepAvg").textContent = sleepRhythm();
   const m = weekMinutes(), max = Math.max(60, ...m);
   // 1日平均は「昨日まで」で出す（今日はまだ途中なので、入れると低めに出てしまう）
   const nd = wkOff(today), t = Array(PALETTE.length).fill(0); // nd：今週、昨日までに何日あったか
