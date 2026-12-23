@@ -123,6 +123,16 @@ function dueText(due, len) {
 }
 // しめきりの近い順（しめきりなしは後ろ、その中は入れた順）
 const sortTodos = () => todos.sort((a, b) => (a.due || "9999").localeCompare(b.due || "9999"));
+// 今日の今から24時までの空き時間（分）。予定の重なりは1回だけ数える
+function freeLeft() {
+  const from = Math.ceil(nowMin() / 5) * 5;
+  let busy = 0, at = from;
+  for (const it of [...(days[today] || [])].sort((a, b) => a.start - b.start)) {
+    const s = Math.max(it.start, at), e = it.end;
+    if (e > s) { busy += e - s; at = e; }
+  }
+  return Math.max(0, 1440 - from - busy);
+}
 let tEdit = null; // 直している途中のやることの id
 // しめきりを「名前 M/D」の形の文字に戻す（直すときの入力欄用）
 const todoText = t => t.title + (t.len ? ` ${t.len}分` : "") + (t.due ? ` ${Number(t.due.slice(5, 7))}/${Number(t.due.slice(8))}` : "");
@@ -136,7 +146,8 @@ function drawTodo() {
     : `<li><button class="n tname" data-tedit="${t.id}" aria-label="${esc(t.title)}（タップで直す）">${esc(t.title)}${dueText(t.due, t.len)}</button>
     <button data-plan="${t.id}">時間を決める</button>
     <button data-tdone="${t.id}" aria-label="完了">✓</button></li>`).join("")
-    + (todos.length ? `<li style="border:0"><button id="todoAuto" style="width:100%">今日の空き時間に全部入れる（時間を書いていないものは30分）</button></li>` : "");
+    + (todos.length ? `<li style="border:0"><button id="todoAuto" style="width:100%">今日の空き時間に全部入れる（時間を書いていないものは30分）</button>
+      <div class="sub" style="text-align:center">今日これからの空き：${dur(freeLeft())}</div></li>` : "");
 }
 // やることを、今からの空き時間に順番に入れる（名前から色とカテゴリを決める・取り消せる）
 function autoTodos() {

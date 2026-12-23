@@ -12,6 +12,9 @@ const { chromium } = require('playwright');
   for (const t of ['レポート 60分 12/25まで','大掃除 1時間30分','ゴミ出し']) { await p.fill('#todoIn',t); await p.press('#todoIn','Enter'); }
   console.log('list:', await p.$$eval('#todoList .tname',a=>a.map(x=>x.innerText.replace(/\s+/g,' ')).join(' | ')));
   console.log('count:', await p.textContent('#todoCount'));
+  await p.evaluate(()=>{ days[today]=[{id:91,title:'朝',start:480,end:600,color:'#2f6fec'},{id:92,title:'昼',start:720,end:780,color:'#2f6fec'},{id:93,title:'重なり',start:750,end:800,color:'#2f6fec'}]; show(today); drawTodo(); });
+  console.log('free:', await p.evaluate(()=>freeLeft()), await p.textContent('#todoList li:last-child .sub'));
+  await p.evaluate(()=>{ days[today]=[]; show(today); });
   await p.click('[data-tedit] >> nth=0'); console.log('edit text:', await p.inputValue('#tEditIn')); await p.press('#tEditIn','Escape');
   await p.click('[data-plan] >> nth=1'); console.log('plan sheet:', await p.inputValue('#title'), await p.inputValue('#start'), await p.inputValue('#end')); await p.keyboard.press('Escape');
   await p.click('#todoAuto');
