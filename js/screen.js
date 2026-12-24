@@ -279,6 +279,13 @@ function drawWeek() {
 let toastTimer;
 let TOAST_MS = 8000; // お知らせが消えるまで（「元に戻す」を押す時間。テストでは長くする）
 function toast(text, canUndo = true) {
+  // 「元に戻す」つきのお知らせが出ている間に、ただのお知らせ（ボーナス・バッジなど）が来たら、
+  // 上書きして「元に戻す」を消さないように、下の行に書き足す（最新の2行まで）
+  if (!canUndo && !$("toast").hidden && !$("toastBtn").hidden) {
+    const [first, ...rest] = $("toastText").textContent.split("\n"); // 1行目は「元に戻す」の内容なので残す
+    $("toastText").textContent = [first, ...[...rest, text].slice(-2)].join("\n");
+    return;
+  }
   $("toastText").textContent = text;
   $("toastBtn").hidden = !canUndo;
   $("toast").hidden = false;
