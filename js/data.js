@@ -35,7 +35,15 @@ let editId = null; // 編集中の予定の id（追加のときは null）
 let color = PALETTE[0];
 let undo = null;   // 取り消し用：{ key: 日付, items: 変更前の予定 }
 // 小さな保存ヘルパー（get と put は下で定義。関数宣言は先に使える）
-function get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }
+// 保存したデータを読む。壊れていたり、思っていた種類（配列・オブジェクト・文字・数）と違ったりしたら、初めの値 d を使う
+// ※ function で書く（const だと、この行より前で呼ばれる load() から使えず、予定が読み込めなくなる）
+function kind(v) { return Array.isArray(v) ? "array" : v === null ? "null" : typeof v; }
+function get(k, d) {
+  try {
+    const v = JSON.parse(localStorage.getItem(k));
+    return v == null || (d !== undefined && kind(v) !== kind(d)) ? d : v;
+  } catch { return d; }
+}
 function put(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
 // くり返し予定：settings.reps = [{ title, start, end, color, dow }]。入れた日は REP_KEY に記録（消した予定が戻ってこないように）
 const REP_KEY = "schedule-rep-done";
@@ -53,6 +61,9 @@ function applyReps(k) {
 const NOTE_KEY = "schedule-notes", TODO_KEY = "schedule-todos", TDAY_KEY = "schedule-tpl-days", AUTO_KEY = "schedule-auto";
 let notes = get(NOTE_KEY, {});     // { "2026-12-18": "メモ" }
 let todos = get(TODO_KEY, []);     // [{ id, title }]
+// 形のおかしいデータは使わない（手で書きかえた・古い版のデータなどで止まらないように）
+for (const k of Object.keys(notes)) if (typeof notes[k] !== "string") delete notes[k];
+todos = todos.filter(t => t && typeof t === "object" && typeof t.title === "string");
 let tplDays = get(TDAY_KEY, {});   // { "1": "平日", ... }（曜日番号 0=日 → テンプレート名）
 function pruneNotes() {
   const limit = shift(today, -(KEEP_DAYS - 1));
@@ -68,6 +79,8 @@ let game = Object.assign({ xp: 0, good: [], perfect: [], badges: {}, daily: {}, 
 // mset：日ごとのミッション { 日付: [id, id, id] }　missions：クリア済み { 日付: [id] }
 const HABIT_KEY = "schedule-habits";
 let habits = get(HABIT_KEY, []); // [{ id, title, log: ["2026-12-18", ...] }]
+habits = habits.filter(h => h && typeof h === "object" && typeof h.title === "string");
+for (const h of habits) { if (!Array.isArray(h.log)) h.log = []; if (h.dw && !Array.isArray(h.dw)) delete h.dw; }
 function saveHabits() { for (const h of habits) h.log = h.log.slice(-400); put(HABIT_KEY, habits); }
 // 習慣をやる日か（h.dw：やる曜日の配列 0=日〜6=土。ないときは毎日）
 function hOn(h, k) {
@@ -224,11 +237,14 @@ let settings = Object.assign({ alerts: true, sound: true, theme: "#2f6fec", pre:
   cats: ["勉強", "大事なこと", "食事", "運動", "趣味", "身の回り", "遊び", "その他", "睡眠", "バイト"], // PALETTE と同じ順番
   goals: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0] // 週の目標（時間）
 }, get(SET_KEY, {}));
+for (const k of ["cats", "goals"]) if (!Array.isArray(settings[k])) settings[k] = k === "cats" ? ["勉強", "大事なこと", "食事", "運動", "趣味", "身の回り", "遊び", "その他"] : Array(8).fill(0);
+if (settings.reps && !Array.isArray(settings.reps)) delete settings.reps;
 // 前の版で保存した設定（8個）に、増えたカテゴリを足す
 for (const [k, d] of [["cats", ["睡眠", "バイト"]], ["goals", [0, 0]]])
   while (settings[k].length < PALETTE.length) settings[k].push(d[settings[k].length - 8]);
 const MOOD_KEY = "schedule-moods";
 let moods = get(MOOD_KEY, {}); // { "2026-12-18": 4 }
+for (const k of Object.keys(moods)) if (typeof moods[k] !== "number") delete moods[k];
 // 予定の色 → カテゴリ番号（パレットにない色は「その他」）
 function catOf(it) { const i = PALETTE.indexOf(it.color); return i < 0 ? 7 : i; }
 // 名前からカテゴリを推測する（はじめて使う名前のとき）。見つからなければ -1
@@ -257,7 +273,8 @@ function applyTheme() {
 }
 applyTheme();
 let templates = {};
-try { templates = JSON.parse(localStorage.getItem(TPL_KEY)) || {}; } catch {}
+templates = get(TPL_KEY, {});
+for (const n of Object.keys(templates)) if (!Array.isArray(templates[n])) delete templates[n];
 function saveTpl() { try { localStorage.setItem(TPL_KEY, JSON.stringify(templates)); } catch {} }
 // 変更する前の状態を覚えておく（「元に戻す」で使う）
 function snap() { undo = { key: cur, items: items.map(x => ({ ...x })) }; }
@@ -268,13 +285,17 @@ function newId() { return seq = Math.max(seq + 1, Date.now()); }
 function load() {
   let data = {};
   try {
-    data = JSON.parse(localStorage.getItem(KEY)) || {};
+    data = get(KEY, {});
     const old = JSON.parse(localStorage.getItem(OLD_KEY));
     if (Array.isArray(old) && old.length && !data[today]) data[today] = old;
     localStorage.removeItem(OLD_KEY);
   } catch {}
   const limit = shift(today, -(KEEP_DAYS - 1)); // "YYYY-MM-DD" は文字列のまま大小比較できる
-  for (const k of Object.keys(data)) if (k < limit) delete data[k];
+  for (const k of Object.keys(data)) {
+    // 古い日と、形のおかしいデータ（日付でないキー・配列でない日・時刻が数でない予定）は使わない
+    if (k < limit || !/^\d{4}-\d{2}-\d{2}$/.test(k) || !Array.isArray(data[k])) { delete data[k]; continue; }
+    data[k] = data[k].filter(x => x && typeof x === "object" && typeof x.title === "string" && Number.isFinite(x.start) && Number.isFinite(x.end));
+  }
   return data;
 }
 

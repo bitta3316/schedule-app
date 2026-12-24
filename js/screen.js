@@ -6,6 +6,7 @@
 // 予定そのものは7日で消えるが、{ 日付: [完了数, 予定数, XP] } だけは1年分残す
 const ARC_KEY = "schedule-archive";
 let archive = get(ARC_KEY, {});
+for (const k of Object.keys(archive)) if (!Array.isArray(archive[k])) delete archive[k]; // 形のおかしい記録は使わない
 function archiveDay(k) {
   if (k > today) return;
   const a = days[k] || [], xp = game.daily[k] || 0;
