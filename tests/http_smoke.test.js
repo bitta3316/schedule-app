@@ -19,12 +19,15 @@ srv.listen(0, async () => {
     await p.reload(); await p.waitForTimeout(800);
     await ctx.close();
   }
-  // ショートカット（?add=1 で追加シート、?timer=1 でタイマー）
+  // ショートカット（?add=1 で追加シート、?timer=1 でタイマー、?todo=1 でやることの入力欄）
   const ctx = await b.newContext(); const p = await ctx.newPage(); p.on('pageerror',e=>errs.push(e.message));
   await p.goto(URL + 'index.html?add=1'); console.log('add:', await p.evaluate(()=>$("dlg").open), 'url:', new globalThis.URL(p.url()).search);
   // CSP：文字として入った <img onerror> のようなスクリプトは動かない
   await p.goto(URL); await p.evaluate(()=>{ window.__pwn=0; const d=document.createElement('div'); d.innerHTML='<img src="x" onerror="window.__pwn=1">'; document.body.append(d); });
   await p.waitForTimeout(300); console.log('inline blocked:', await p.evaluate(()=>window.__pwn===0));
   await p.goto(URL + 'index.html?timer=1'); console.log('timer:', await p.evaluate(()=>$("timer").open));
+  await p.goto(URL + 'index.html?todo=1'); console.log('todo:', await p.evaluate(()=>document.activeElement.id + ' ' + document.querySelector('[data-tab="habit"]').hidden));
+  // manifest のショートカットが3つ（追加・タイマー・やること）
+  console.log('shortcuts:', await p.evaluate(async()=>(await (await fetch('manifest.json')).json()).shortcuts.map(s=>s.short_name).join(',')));
   console.log('errors', errs); await b.close(); srv.close();
 });

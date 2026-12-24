@@ -43,6 +43,17 @@
           "sizes": "192x192"
         }
       ]
+    },
+    {
+      "name": "やることを追加",
+      "short_name": "やること",
+      "url": "./index.html?todo=1",
+      "icons": [
+        {
+          "src": "icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
     }
   ]
 }

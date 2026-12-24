@@ -77,8 +77,10 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 // ホーム画面のアイコンを長押ししたときのショートカット（Android など）：?add=1 → 追加、?timer=1 → タイマー
 {
   const q = new URLSearchParams(location.search);
-  if (q.has("add") || q.has("timer")) {
+  if (q.has("add") || q.has("timer") || q.has("todo")) {
     history.replaceState(null, "", location.pathname); // 読み込み直しで、また開かないように
-    if (q.has("add")) openSheet(null); else openTimer();
+    if (q.has("add")) openSheet(null);
+    else if (q.has("todo")) { setTab("habit"); $("todoIn").focus(); $("todoIn").scrollIntoView({ block: "center" }); } // やることの入力欄へ
+    else openTimer();
   }
 }
