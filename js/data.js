@@ -316,3 +316,28 @@ function subToggle(note, i) {
 }
 // コピーしたときは全部「まだ」に戻す
 const unchk = note => (note || "").replace(/☑/g, "□");
+
+// ===== 日本の祝日（計算で求める。1980〜2099年に使える式） =====
+// 決まった日・「第○月曜」・春分/秋分（天文計算の近似式）に、振替休日と国民の休日を足す
+const holCache = {};
+function holidays(y) {
+  if (holCache[y]) return holCache[y];
+  const h = {}, key = (m, d) => `${y}-${pad(m)}-${pad(d)}`;
+  const nthMon = (m, n) => { const w = new Date(y, m - 1, 1).getDay(); return 1 + ((8 - w) % 7) + (n - 1) * 7; }; // その月の第n月曜の日
+  const eq = c => Math.floor(c + 0.242194 * (y - 1980) - Math.floor((y - 1980) / 4)); // 春分 20.8431・秋分 23.2488
+  for (const [m, d, n] of [[1, 1, "元日"], [2, 11, "建国記念の日"], [2, 23, "天皇誕生日"], [4, 29, "昭和の日"], [5, 3, "憲法記念日"], [5, 4, "みどりの日"],
+    [5, 5, "こどもの日"], [8, 11, "山の日"], [11, 3, "文化の日"], [11, 23, "勤労感謝の日"]]) h[key(m, d)] = n;
+  h[key(1, nthMon(1, 2))] = "成人の日"; h[key(7, nthMon(7, 3))] = "海の日";
+  h[key(9, nthMon(9, 3))] = "敬老の日"; h[key(10, nthMon(10, 2))] = "スポーツの日";
+  h[key(3, eq(20.8431))] = "春分の日"; h[key(9, eq(23.2488))] = "秋分の日";
+  // 国民の休日：祝日と祝日にはさまれた平日（9月の敬老の日と秋分の日の間など）
+  for (const k of Object.keys(h)) { const m = shift(k, 1), n = shift(k, 2); if (!h[m] && h[n] && new Date(m).getUTCDay() !== 0) h[m] = "国民の休日"; }
+  // 振替休日：祝日が日曜なら、そのあとの最初の祝日でない日
+  for (const k of Object.keys(h).sort()) {
+    if (new Date(k).getUTCDay() !== 0) continue;
+    let t = shift(k, 1); while (h[t]) t = shift(t, 1);
+    h[t] = "振替休日";
+  }
+  return holCache[y] = h;
+}
+function holiday(k) { return holidays(Number(k.slice(0, 4)))[k] || ""; }

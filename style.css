@@ -296,3 +296,6 @@ textarea { width: 100%; min-height: 80px; font-family: inherit; font-size: 16px;
 
 .habit .hname { background: none; padding: 0; min-height: 0; font: inherit; text-align: left; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }
 #hEditIn { width: 100%; min-height: 36px; padding: 4px 8px; }
+
+/* 祝日の日付 */
+.wkrow .hol { color: var(--red-ink); font-weight: 700; }

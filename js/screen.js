@@ -42,7 +42,7 @@ function drawWkPlan() {
     const k = shift(ws, i), a = k === cur ? items : days[k] || [];
     const segs = a.map(x => `<rect x="${x.start}" width="${x.end - x.start}" height="20" fill="${x.color}" opacity="${x.done ? 1 : .55}"/>`).join("");
     h += `<button class="wkrow ${k === cur ? "cur" : ""} ${k === today ? "today" : ""}" data-wk="${k}">
-      <span>${dayLabel(k)}</span><svg viewBox="0 0 1440 20" preserveAspectRatio="none" aria-hidden="true">${segs}</svg>
+      <span class="${holiday(k) ? "hol" : ""}" title="${holiday(k)}">${dayLabel(k)}</span><svg viewBox="0 0 1440 20" preserveAspectRatio="none" aria-hidden="true">${segs}</svg>
       <span class="sub">${a.length ? a.length + "件" : ""}</span></button>`;
   }
   $("wkPlan").innerHTML = h;
@@ -54,7 +54,8 @@ function dow(k) { const [y, m, d] = k.split("-").map(Number); return new Date(y,
 function drawHead() {
   const [y, m, d] = cur.split("-").map(Number);
   $("dayLabel").textContent = `${m}月${d}日(${WEEK[new Date(y, m - 1, d).getDay()]})`;
-  $("dayTag").textContent = { [today]: "今日", [shift(today, 1)]: "明日", [shift(today, -1)]: "昨日" }[cur] || "";
+  const rel = { [today]: "今日", [shift(today, 1)]: "明日", [shift(today, -1)]: "昨日" }[cur] || "";
+  $("dayTag").textContent = [rel, holiday(cur)].filter(Boolean).join("・"); // 例：今日・元日
   $("day").value = cur;
   $("toToday").hidden = cur === today;
 }
