@@ -277,12 +277,13 @@ function drawWeek() {
 
 // ===== お知らせ =====
 let toastTimer;
+let TOAST_MS = 8000; // お知らせが消えるまで（「元に戻す」を押す時間。テストでは長くする）
 function toast(text, canUndo = true) {
   $("toastText").textContent = text;
   $("toastBtn").hidden = !canUndo;
   $("toast").hidden = false;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { $("toast").hidden = true; undo = null; }, 5000);
+  toastTimer = setTimeout(() => { $("toast").hidden = true; undo = null; }, TOAST_MS);
 }
 $("toastBtn").addEventListener("click", () => {
   if (undo) {

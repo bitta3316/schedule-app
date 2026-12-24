@@ -6,7 +6,7 @@ const { chromium, devices } = require('playwright');
   const b = await chromium.launch(); const ctx = await b.newContext({...devices['iPhone 13'], deviceScaleFactor:1});
   const p = await ctx.newPage(); await p.clock.install({time: new Date('2026-12-20T09:02:00')});
   const errs=[]; p.on('pageerror',e=>errs.push(e.message));
-  await p.goto(URL);
+  await p.goto(URL); await p.evaluate(()=>{ TOAST_MS = 600000; }); await p.clock.runFor(1000); // 処理が遅くても「元に戻す」を押す前に消えないように
   await p.click('#fab'); await p.fill('#title','数学'); await p.fill('#start','09:30'); await p.fill('#end','10:00'); await p.click('.save');
   await p.click('#tabs button:nth-child(2)');
   for (const t of ['英語の宿題','部屋の掃除','ランニング']) { await p.fill('#todoIn', t); await p.press('#todoIn','Enter'); }

@@ -6,7 +6,7 @@ const { chromium } = require('playwright');
   const b = await chromium.launch(); const p = await b.newPage({viewport:{width:390,height:844}});
   await p.clock.install({time:new Date('2026-12-22T08:00:00')});
   const errs=[]; p.on('pageerror',e=>errs.push(e.message));
-  await p.goto(URL); await p.evaluate(()=>setTab('habit'));
+  await p.goto(URL); await p.evaluate(()=>{ TOAST_MS = 600000; }); await p.clock.runFor(1000); await p.evaluate(()=>setTab('habit'));
   for (const t of ['レポート 12/30','本を返す']) { await p.fill('#todoIn',t); await p.press('#todoIn','Enter'); }
   const list=()=>p.$$eval('#todoList li .n',a=>a.map(x=>x.innerText.replace(/\s+/g,' ')).join(' | '));
   await p.click('[data-tedit] >> nth=0'); console.log('input:', await p.inputValue('#tEditIn'));
