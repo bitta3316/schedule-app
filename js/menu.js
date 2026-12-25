@@ -113,6 +113,7 @@ $("bkLoad").addEventListener("click", () => {
     .map(r => ({ title: r.title.slice(0, 100), start: r.start, end: r.end, dow: r.dow, color: /^#[0-9a-f]{6}$/i.test(r.color) ? r.color : PALETTE[7] }));
   if (ds.ws === 0 || ds.ws === 1) settings.ws = ds.ws;
   if (ds.mode === "light" || ds.mode === "dark") settings.mode = ds.mode;
+  if (typeof ds.holOff === "boolean") settings.holOff = ds.holOff;
   put(SET_KEY, settings); drawColors();
   pruneNotes(); put(TODO_KEY, todos); put(TDAY_KEY, tplDays);
   try { localStorage.setItem(KEY, JSON.stringify(days)); } catch {}

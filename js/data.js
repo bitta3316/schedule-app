@@ -51,7 +51,8 @@ let repDone = get(REP_KEY, {});
 function applyReps(k) {
   if (k < today || repDone[k] || !(settings.reps || []).length) return;
   const a = days[k] || [];
-  for (const r of settings.reps) if (r.dow === dow(k) && !a.some(x => r.start < x.end && x.start < r.end))
+  const off = holOff() && holiday(k) && dow(k) >= 1 && dow(k) <= 5; // 祝日の平日は、くり返し予定を入れない（設定でオンのとき）
+  for (const r of settings.reps) if (!off && r.dow === dow(k) && !a.some(x => r.start < x.end && x.start < r.end))
     a.push({ id: newId(), title: r.title, start: r.start, end: r.end, color: r.color, note: "", done: false });
   if (a.length) days[k] = a;
   repDone[k] = 1;
@@ -86,8 +87,12 @@ function saveHabits() { for (const h of habits) h.log = h.log.slice(-400); put(H
 function hOn(h, k) {
   if (!h.dw) return true;
   const [y, m, d] = k.split("-").map(Number);
+  // 平日だけの習慣（土日を含まない）は、祝日を休みにする（設定でオンのとき）
+  if (holOff() && !h.dw.includes(0) && !h.dw.includes(6) && holiday(k)) return false;
   return h.dw.includes(new Date(y, m - 1, d).getDay());
 }
+// 祝日をお休みとして扱うか（はじめはオン）
+function holOff() { return settings.holOff !== false; }
 // 連続日数：やらない曜日は飛ばして数える（今日がまだなら昨日から数える）
 function hStreak(h) {
   const L = new Set(h.log); // 何度も探すので、配列より速い Set にする

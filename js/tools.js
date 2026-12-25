@@ -309,6 +309,7 @@ function drawSettings() {
   $("setSound").textContent = settings.sound ? "オン" : "オフ";
   $("setSound").setAttribute("aria-pressed", settings.sound);
   $("setWs").textContent = (settings.ws ?? 1) ? "月曜日" : "日曜日";
+  $("setHol").textContent = holOff() ? "オン" : "オフ"; $("setHol").setAttribute("aria-pressed", holOff());
   $("setPre").innerHTML = [0, 5, 10].map(m => `<button type="button" data-pre="${m}" aria-pressed="${settings.pre === m}">${m ? m + "分前" : "ちょうど"}</button>`).join("");
   const p = window.Notification ? Notification.permission : "none";
   $("notifyBtn").hidden = p !== "default";
@@ -319,6 +320,7 @@ $("setPre").addEventListener("click", e => {
   if (m === undefined) return;
   settings.pre = Number(m); put(SET_KEY, settings); drawSettings();
 });
+$("setHol").addEventListener("click", () => { settings.holOff = !holOff(); put(SET_KEY, settings); drawSettings(); refresh(); });
 $("setWs").addEventListener("click", () => { settings.ws = (settings.ws ?? 1) ? 0 : 1; put(SET_KEY, settings); drawSettings(); refresh(); });
 $("setSound").addEventListener("click", () => { settings.sound = !settings.sound; put(SET_KEY, settings); drawSettings(); });
 $("notifyBtn").addEventListener("click", () => {
