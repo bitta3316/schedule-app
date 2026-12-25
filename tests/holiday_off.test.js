@@ -1,4 +1,4 @@
-// テスト：祝日はお休み（オン）→ 平日のくり返し予定を入れない・平日の習慣は休み（連続が切れない）／オフなら今までどおり
+// テスト：祝日はお休み（オン）→ 平日のくり返し予定を入れない・平日の習慣は休み（連続が切れない）・祝日の月曜は日曜のテンプレート／オフなら今までどおり
 // 実行方法：npm test（すべて）／ node tests/holiday_off.test.js（これだけ）
 const URL = 'file://' + require('path').resolve(__dirname, '..', 'index.html');
 const { chromium } = require('playwright');
@@ -15,6 +15,9 @@ const { chromium } = require('playwright');
       const t = today; today='2027-01-12'; const st = hStreak(habits[0]); today = t;
       return `1/11: ${(days['2027-01-11']||[]).map(x=>x.title).join(',')||'なし'} | 1/12: ${(days['2027-01-12']||[]).map(x=>x.title).join(',')} | 連続 ${st}日`; }, on);
     console.log(on ? 'オン:' : 'オフ:', r);
+    // 曜日のテンプレート：月曜＝平日用、日曜＝休日用。祝日の月曜（1/11）にどちらを使うか
+    console.log('  テンプレート:', await p.evaluate(()=>{ templates={平日:[{title:'学校',start:510,end:930,color:PALETTE[0]}],休日:[{title:'のんびり',start:600,end:660,color:PALETTE[4]}]};
+      tplDays={1:'平日',0:'休日'}; return `1/11→${tplFor('2027-01-11')} 1/12→${tplFor('2027-01-12')}`; }));
     await p.click('#menuBtn'); console.log('  設定:', await p.textContent('#setHol'));
     await p.close();
   }

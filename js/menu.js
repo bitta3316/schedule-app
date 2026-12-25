@@ -4,7 +4,11 @@
 
 // ===== メニュー（テンプレート・バックアップ） =====
 function menuMsg(t) { $("menuMsg").textContent = t; }
-function tplFor(k) { const n = tplDays[dow(k)]; return n && templates[n] ? n : null; }
+// その日に使うテンプレート。祝日はお休み（設定）なら、平日の祝日は日曜日のテンプレートを使う
+function tplFor(k) {
+  const w = holOff() && holiday(k) && dow(k) >= 1 && dow(k) <= 5 ? 0 : dow(k);
+  const n = tplDays[w]; return n && templates[n] ? n : null;
+}
 function applyTpl(n) {
   snap();
   items = templates[n].map(x => ({ ...x, note: unchk(x.note), id: newId(), done: false }));

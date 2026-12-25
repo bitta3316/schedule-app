@@ -70,7 +70,7 @@ if (get("schedule-report", "") !== weekStart()) {
 if (!items.length && tplFor(today) && get(AUTO_KEY, "") !== today) {
   put(AUTO_KEY, today);
   applyTpl(tplFor(today));
-  toast(`${WEEK[dow(today)]}曜日なので「${tplFor(today)}」を入れました`);
+  toast(`${holOff() && holiday(today) ? `祝日（${holiday(today)}）` : WEEK[dow(today)] + "曜日"}なので「${tplFor(today)}」を入れました`);
 }
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 
