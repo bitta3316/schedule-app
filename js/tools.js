@@ -271,6 +271,7 @@ function checkAlerts() {
   }
   lastAlert = n;
   dueAlert(n);
+  eveAlert(n);
 }
 // しめきりが今日（または過ぎた）やることを、1日1回、朝7時以降に知らせる
 function dueAlert(n) {
@@ -330,3 +331,18 @@ $("notifyBtn").addEventListener("click", () => {
 addEventListener("pointerdown", () => {
   try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); } catch {}
 }, { once: true });
+
+// 夜9時以降に1回：明日の最初の予定と、明日の予定のまだのチェック項目（持ち物など）を知らせる
+function eveAlert(n) {
+  if (!settings.alerts || n < 1260 || get("schedule-eve-alert", "") === today) return;
+  const t = shift(today, 1), a = [...(days[t] || [])].sort((x, y) => x.start - y.start);
+  const tpl = !a.length && tplFor(t); // 予定はまだないが、曜日のテンプレートが入る日
+  if (!a.length && !tpl) return;
+  put("schedule-eve-alert", today);
+  const prep = a.flatMap(x => subOf(x.note).list.filter(y => !y.d).map(y => y.t));
+  const text = (a.length ? `明日の最初の予定：${toHHMM(a[0].start)} ${a[0].title}（全${a.length}件）` : `明日は「${tpl}」のテンプレートが入ります`)
+    + (prep.length ? `\n準備：${[...new Set(prep)].join("、")}` : "");
+  toast(text, false);
+  if (window.Notification && Notification.permission === "granted")
+    navigator.serviceWorker?.ready.then(r => r.showNotification("明日の準備", { body: text, icon: "icon-192.png", tag: "eve" })).catch(() => {});
+}
