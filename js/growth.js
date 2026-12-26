@@ -209,7 +209,7 @@ function drawCal() {
   while (k <= today) {
     const r = archive[k], rate = r && r[1] ? r[0] / r[1] : 0;
     const lv = !r || !r[1] ? 0 : rate >= 1 ? 4 : rate >= 0.8 ? 3 : rate >= 0.5 ? 2 : 1;
-    html += `<button class="${lv ? "l" + lv : ""} ${k === today ? "today" : ""}" data-cal="${k}" aria-label="${dayLabel(k)}"></button>`;
+    html += `<button class="${lv ? "l" + lv : ""} ${k === today ? "today" : ""}" data-cal="${k}" aria-label="${dayLabel(k)}${holiday(k) ? " " + holiday(k) : ""}"></button>`;
     k = shift(k, 1);
   }
   // 前と同じなら作り直さない（15秒ごとの描き直しで、毎回レイアウトを計算し直さないため）
@@ -235,7 +235,8 @@ $("cal").addEventListener("click", e => {
   // その日いちばん時間を使ったカテゴリ（上位3つ）
   const top = r && r[3] ? r[3].map((m, i) => [m, i]).filter(x => x[0]).sort((a, b) => b[0] - a[0]).slice(0, 3)
     .map(([m, i]) => `${esc(settings.cats[i])} ${dur(m)}`).join("、") : "";
-  $("calInfo").innerHTML = esc((r ? `${dayLabel(k)}：${r[0]}/${r[1]} 完了・+${r[2]} XP` : `${dayLabel(k)}：記録なし`) + (moods[k] ? `・満足度 ${moods[k]}` : ""))
+  const hn = holiday(k) ? `（${holiday(k)}）` : "";
+  $("calInfo").innerHTML = esc((r ? `${dayLabel(k)}${hn}：${r[0]}/${r[1]} 完了・+${r[2]} XP` : `${dayLabel(k)}${hn}：記録なし`) + (moods[k] ? `・満足度 ${moods[k]}` : ""))
     + (top ? `<br>${top}` : "")
     + (days[k] && days[k].length ? ` <button type="button" class="mini" data-calopen="${k}">この日の予定を見る ▶</button>` : ""); // 予定が残っている7日分だけ
 });

@@ -13,5 +13,8 @@ const { chromium } = require('playwright');
   await p.click('[data-cal="2026-12-01"]'); console.log('old:', await p.innerText('#calInfo'), '| btn:', await p.$$eval('[data-calopen]',a=>a.length));
   await p.click('[data-cal="2026-12-23"]'); console.log('recent:', await p.innerText('#calInfo'));
   await p.click('[data-calopen]'); console.log('opened:', await p.evaluate(()=>cur), await p.evaluate(()=>!document.querySelector('[data-tab="plan"]').hidden), await p.textContent('#list'));
+  // 祝日のマス：説明に祝日名
+  await p.evaluate(()=>{ archive['2026-11-23']=[2,2,20,Array(10).fill(0)]; drawCal.last=null; setTab('grow'); drawCal(); });
+  await p.click('[data-cal="2026-11-23"]'); console.log('holiday:', await p.innerText('#calInfo'), '|', await p.getAttribute('[data-cal="2026-11-23"]','aria-label'));
   console.log('errors', errs); await b.close();
 })();
