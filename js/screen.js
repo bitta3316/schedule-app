@@ -102,6 +102,12 @@ function subTap(t) {
   if (list === items) save(); else try { localStorage.setItem(KEY, JSON.stringify(days)); } catch {}
   drawList(); drawNow(); navigator.vibrate?.(10);
   const s = subOf(it.note).list;
+  // 明日の準備を前の日のうちに全部済ませたら +5 XP（1日1回）
+  if (list !== items && sk === shift(today, 1) && game.prepDay !== today
+    && list.every(x => subOf(x.note).list.every(y => y.d))) {
+    game.prepDay = today; gain(5, t); toast("明日の準備がすべて済みました +5 XP", false);
+    return;
+  }
   if (s.every(x => x.d) && !it.done) toast(`「${it.title}」のチェック項目がすべて済みました`, false);
 }
 function drawNow() {

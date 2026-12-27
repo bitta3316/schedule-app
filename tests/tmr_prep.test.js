@@ -1,4 +1,4 @@
-// テスト：今日の予定が終わったら「今の予定」に明日の準備（明日の□項目）を出し、押すと明日の予定に保存される
+// テスト：今日の予定が終わったら「今の予定」に明日の準備（明日の□項目）を出し、押すと明日の予定に保存される・全部済んだら +5 XP（1日1回）
 // 実行方法：npm test（すべて）／ node tests/tmr_prep.test.js（これだけ）
 const URL = 'file://' + require('path').resolve(__dirname, '..', 'index.html');
 const { chromium } = require('playwright');
@@ -14,6 +14,8 @@ const { chromium } = require('playwright');
   await p.click('#nowBox [data-sk] >> nth=0');
   console.log('after:', (await box()).replace(/\n+/g,' / '));
   console.log('saved:', await p.evaluate(()=>JSON.parse(localStorage.getItem(KEY))[shift(today,1)][0].note), '| today:', await p.evaluate(()=>items.map(x=>x.title).join()));
-  await p.click('#nowBox [data-sk] >> nth=1'); console.log('all:', (await box()).includes('すべて済み'));
+  await p.click('#nowBox [data-sk] >> nth=1'); console.log('all:', (await box()).includes('すべて済み'), '| xp:', await p.evaluate(()=>game.daily[today]||0), await p.textContent('#toastText'));
+  // 外して付け直しても XP は1日1回
+  await p.click('#nowBox [data-sk] >> nth=1'); await p.click('#nowBox [data-sk] >> nth=1'); console.log('once:', await p.evaluate(()=>game.daily[today]||0));
   console.log('errors', errs); await b.close();
 })();
