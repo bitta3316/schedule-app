@@ -139,6 +139,8 @@ function drawRepBox(it) {
   const rs = repsOf(it), w = dow(cur);
   $("repBox").innerHTML = rs.length
     ? `<button type="button" data-rep="stop" style="width:100%">くり返しをやめる（毎週${rs.map(r => WEEK[r.dow]).join("・")}）</button>`
+      + (holOff() && rs.some(r => r.dow >= 1 && r.dow <= 5) // 祝日はお休みのとき：この予定だけ祝日にも入れるか
+        ? `<div class="toggle"><span>祝日にも入れる</span><button type="button" data-rep="hol" aria-pressed="${rs.every(r => r.hol)}">${rs.every(r => r.hol) ? "オン" : "オフ"}</button></div>` : "")
     : `<div class="sub">くり返す</div><div class="chips"><button type="button" data-rep="${w}">毎週${WEEK[w]}曜日</button>
        <button type="button" data-rep="1,2,3,4,5">平日（月〜金）</button><button type="button" data-rep="0,1,2,3,4,5,6">毎日</button></div>`;
 }
@@ -147,6 +149,13 @@ $("repBox").addEventListener("click", e => {
   if (!v) return;
   const it = items.find(x => x.id === editId), rs = repsOf(it);
   let msg;
+  if (v === "hol") { // この予定のくり返しだけ、祝日にも入れる・入れない
+    const on = !rs.every(r => r.hol);
+    for (const r of rs) if (on) r.hol = true; else delete r.hol;
+    put(SET_KEY, settings); drawRepBox(it);
+    toast(`「${it.title}」を祝日に${on ? "も入れます" : "は入れません"}`, false);
+    return;
+  }
   if (v === "stop") {
     settings.reps = settings.reps.filter(r => !rs.includes(r));
     msg = `「${it.title}」のくり返しをやめました（入っている予定はそのまま）`;

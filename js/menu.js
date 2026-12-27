@@ -114,7 +114,7 @@ $("bkLoad").addEventListener("click", () => {
     ...(Number.isInteger(x.hours) && x.hours > 0 && x.hours <= 500 && /^\d{4}-\d\d-\d\d$/.test(x.from) ? { hours: x.hours, from: x.from } : {}) }));
   if (Array.isArray(ds.reps)) settings.reps = ds.reps.filter(r => r && typeof r.title === "string" && [r.start, r.end, r.dow].every(Number.isInteger)
     && 0 <= r.start && r.start < r.end && r.end <= 1440 && 0 <= r.dow && r.dow <= 6)
-    .map(r => ({ title: r.title.slice(0, 100), start: r.start, end: r.end, dow: r.dow, color: /^#[0-9a-f]{6}$/i.test(r.color) ? r.color : PALETTE[7] }));
+    .map(r => ({ title: r.title.slice(0, 100), start: r.start, end: r.end, dow: r.dow, color: /^#[0-9a-f]{6}$/i.test(r.color) ? r.color : PALETTE[7], ...(r.hol === true ? { hol: true } : {}) }));
   if (ds.ws === 0 || ds.ws === 1) settings.ws = ds.ws;
   if (ds.mode === "light" || ds.mode === "dark") settings.mode = ds.mode;
   if (typeof ds.holOff === "boolean") settings.holOff = ds.holOff;
@@ -167,7 +167,7 @@ $("cdList").addEventListener("click", e => {
 function drawReps() {
   const r = (settings.reps || []).slice().sort((a, b) => (a.dow - (settings.ws ?? 1) + 7) % 7 - (b.dow - (settings.ws ?? 1) + 7) % 7 || a.start - b.start);
   settings.reps = r;
-  $("repList").innerHTML = r.map((x, i) => `<li><span class="n">毎週${WEEK[x.dow]} ${toHHMM(x.start)}〜${toHHMM(x.end)} ${esc(x.title)}</span>
+  $("repList").innerHTML = r.map((x, i) => `<li><span class="n">毎週${WEEK[x.dow]} ${toHHMM(x.start)}〜${toHHMM(x.end)} ${esc(x.title)}${x.hol && holOff() ? "（祝日も）" : ""}</span>
     <button class="x" data-rdel="${i}" aria-label="やめる">×</button></li>`).join("") || `<li class="sub" style="border:0">まだありません</li>`;
 }
 $("repList").addEventListener("click", e => {

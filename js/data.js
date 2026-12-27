@@ -52,7 +52,7 @@ function applyReps(k) {
   if (k < today || repDone[k] || !(settings.reps || []).length) return;
   const a = days[k] || [];
   const off = holOff() && holiday(k) && dow(k) >= 1 && dow(k) <= 5; // 祝日の平日は、くり返し予定を入れない（設定でオンのとき）
-  for (const r of settings.reps) if (!off && r.dow === dow(k) && !a.some(x => r.start < x.end && x.start < r.end))
+  for (const r of settings.reps) if ((!off || r.hol) && r.dow === dow(k) && !a.some(x => r.start < x.end && x.start < r.end))
     a.push({ id: newId(), title: r.title, start: r.start, end: r.end, color: r.color, note: "", done: false });
   if (a.length) days[k] = a;
   repDone[k] = 1;
