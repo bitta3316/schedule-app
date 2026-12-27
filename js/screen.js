@@ -78,18 +78,29 @@ function tmrText() {
   const t = (days[shift(today, 1)] || []).slice().sort((a, b) => a.start - b.start)[0];
   return t ? `<br>明日の最初：<b style="color:var(--ink)">${toHHMM(t.start)} ${esc(t.title)}</b>` : "";
 }
+// 今日の予定が終わったら、明日の予定のチェック項目（持ち物など）を出して、前の日のうちに準備できるようにする
+function tmrPrep() {
+  const t = shift(today, 1), a = (days[t] || []).filter(x => subOf(x.note).list.length).sort((x, y) => x.start - y.start);
+  if (!a.length) return "";
+  const left = a.reduce((n, x) => n + subOf(x.note).list.filter(y => !y.d).length, 0);
+  return `<div class="sub" style="margin-top:8px">明日の準備${left ? `（あと${left}つ）` : "（すべて済み）"}</div>`
+    + a.map(x => `<div class="sub" style="font-size:12px">${toHHMM(x.start)} ${esc(x.title)}</div>${subHtml(x, t)}`).join("");
+}
 // 予定の中のチェック項目のボタン（リストと「今の予定」の両方で使う）
-function subHtml(it) {
+// k：ほかの日の予定のとき、その日付（明日の準備など）
+function subHtml(it, k) {
   const l = subOf(it.note).list;
   return l.length ? `<div class="subl">${l.map(x =>
-    `<button type="button" data-sub="${it.id}" data-si="${x.i}" aria-pressed="${x.d}">${x.d ? "☑" : "□"} ${esc(x.t)}</button>`).join("")}</div>` : "";
+    `<button type="button" data-sub="${it.id}" data-si="${x.i}" ${k ? `data-sk="${k}"` : ""} aria-pressed="${x.d}">${x.d ? "☑" : "□"} ${esc(x.t)}</button>`).join("")}</div>` : "";
 }
 // チェック項目を押したとき：□ ⇔ ☑ を入れかえる
 function subTap(t) {
-  const it = items.find(x => x.id === Number(t.dataset.sub));
+  const sk = t.dataset.sk, list = sk && sk !== cur ? days[sk] || [] : items; // 明日の予定のチェック項目も押せる
+  const it = list.find(x => x.id === Number(t.dataset.sub));
   if (!it) return;
   it.note = subToggle(it.note, Number(t.dataset.si));
-  save(); drawList(); drawNow(); navigator.vibrate?.(10);
+  if (list === items) save(); else try { localStorage.setItem(KEY, JSON.stringify(days)); } catch {}
+  drawList(); drawNow(); navigator.vibrate?.(10);
   const s = subOf(it.note).list;
   if (s.every(x => x.d) && !it.done) toast(`「${it.title}」のチェック項目がすべて済みました`, false);
 }
@@ -119,7 +130,7 @@ function drawNow() {
     html += `<div class="sub">今の予定</div><b>予定なし</b>`;
   }
   html += nx ? `<div class="sub" style="margin-top:8px">次：<b style="font-size:15px;color:var(--ink)">${esc(nx.title)}</b> ${toHHMM(nx.start)}〜（あと ${dur(nx.start - n)}）</div>`
-             : `<div class="sub" style="margin-top:8px">このあとの予定はありません${tmrText()}</div>`;
+             : `<div class="sub" style="margin-top:8px">このあとの予定はありません${tmrText()}</div>` + tmrPrep();
   // 次の予定のチェック項目（持ち物など）が残っていれば、前もって見せる
   if (nx && subOf(nx.note).list.some(x => !x.d)) html += `<div class="sub">次の予定の準備</div>` + subHtml(nx).replace('class="subl"', 'class="subl inbox"');
   if (!c && nx && nx.as == null) html += `<div class="nowacts"><button data-act="start" data-aid="${nx.id}">▶「${esc(nx.title)}」を今から始めた</button></div>`;
