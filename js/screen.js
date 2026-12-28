@@ -84,7 +84,7 @@ function tmrPrep() {
   if (!a.length) return "";
   const left = a.reduce((n, x) => n + subOf(x.note).list.filter(y => !y.d).length, 0);
   return `<div class="sub" style="margin-top:8px">明日の準備${left ? `（あと${left}つ）` : "（すべて済み）"}</div>`
-    + a.map(x => `<div class="sub" style="font-size:12px">${toHHMM(x.start)} ${esc(x.title)}</div>${subHtml(x, t)}`).join("");
+    + a.map(x => `<div class="sub" style="font-size:12px">${toHHMM(x.start)} ${esc(x.title)}</div>${subHtml(x, t).replace('class="subl"', 'class="subl inbox"')}`).join(""); // 字下げしない
 }
 // 予定の中のチェック項目のボタン（リストと「今の予定」の両方で使う）
 // k：ほかの日の予定のとき、その日付（明日の準備など）
